@@ -1,0 +1,7 @@
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+# Root only, so src/f1predictor/data/ stays tracked
+/data/
+*.parquet

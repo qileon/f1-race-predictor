@@ -1,0 +1,38 @@
+"""Column definitions of the race table (one row per driver per race).
+
+Pre-race columns are known before the race starts. Post-race columns are
+results and must never be visible to a predictor for the race they describe.
+"""
+
+PRE_RACE_COLUMNS = [
+    "season",
+    "round",
+    "race_name",
+    "circuit_id",
+    "date",
+    "driver_id",
+    "constructor_id",
+    "grid_position",
+    "qualifying_position",
+]
+
+POST_RACE_COLUMNS = ["finish_position", "status", "points"]
+
+RACE_TABLE_COLUMNS = PRE_RACE_COLUMNS + POST_RACE_COLUMNS
+
+# pandas dtypes of the race table. qualifying_position is nullable because a
+# driver can have no qualifying result.
+RACE_TABLE_DTYPES = {
+    "season": "int64",
+    "round": "int64",
+    "race_name": "string",
+    "circuit_id": "string",
+    "date": "datetime64[ns]",
+    "driver_id": "string",
+    "constructor_id": "string",
+    "grid_position": "int64",
+    "qualifying_position": "Int64",
+    "finish_position": "int64",
+    "status": "string",
+    "points": "float64",
+}
