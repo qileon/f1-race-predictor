@@ -1,0 +1,23 @@
+[
+  {
+    "season": "2024",
+    "round": "1",
+    "raceName": "Alpha Grand Prix",
+    "QualifyingResults": [
+      {"position": "1", "Driver": {"driverId": "d_a"}},
+      {"position": "2", "Driver": {"driverId": "d_b"}},
+      {"position": "3", "Driver": {"driverId": "d_c"}},
+      {"position": "4", "Driver": {"driverId": "d_d"}}
+    ]
+  },
+  {
+    "season": "2024",
+    "round": "2",
+    "raceName": "Beta Grand Prix",
+    "QualifyingResults": [
+      {"position": "1", "Driver": {"driverId": "d_b"}},
+      {"position": "2", "Driver": {"driverId": "d_a"}},
+      {"position": "3", "Driver": {"driverId": "d_c"}}
+    ]
+  }
+]

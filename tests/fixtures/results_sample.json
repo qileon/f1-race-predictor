@@ -1,0 +1,36 @@
+[
+  {
+    "season": "2024",
+    "round": "1",
+    "raceName": "Alpha Grand Prix",
+    "Circuit": {"circuitId": "alpha"},
+    "date": "2024-03-02",
+    "Results": [
+      {"position": "1", "points": "25", "grid": "1", "status": "Finished",
+       "Driver": {"driverId": "d_a"}, "Constructor": {"constructorId": "red"}},
+      {"position": "2", "points": "18", "grid": "2", "status": "Finished",
+       "Driver": {"driverId": "d_b"}, "Constructor": {"constructorId": "red"}},
+      {"position": "3", "points": "15", "grid": "0", "status": "Finished",
+       "Driver": {"driverId": "d_c"}, "Constructor": {"constructorId": "blue"}},
+      {"position": "4", "points": "0", "grid": "3", "status": "Engine",
+       "Driver": {"driverId": "d_d"}, "Constructor": {"constructorId": "blue"}}
+    ]
+  },
+  {
+    "season": "2024",
+    "round": "2",
+    "raceName": "Beta Grand Prix",
+    "Circuit": {"circuitId": "beta"},
+    "date": "2024-03-09",
+    "Results": [
+      {"position": "1", "points": "25", "grid": "1", "status": "Finished",
+       "Driver": {"driverId": "d_b"}, "Constructor": {"constructorId": "red"}},
+      {"position": "2", "points": "18", "grid": "2", "status": "Finished",
+       "Driver": {"driverId": "d_a"}, "Constructor": {"constructorId": "red"}},
+      {"position": "3", "points": "15", "grid": "3", "status": "Finished",
+       "Driver": {"driverId": "d_d"}, "Constructor": {"constructorId": "blue"}},
+      {"position": "4", "points": "0", "grid": "4", "status": "Collision",
+       "Driver": {"driverId": "d_c"}, "Constructor": {"constructorId": "blue"}}
+    ]
+  }
+]
