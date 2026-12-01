@@ -180,7 +180,7 @@ def test_validate_rejects_non_permutation_finish_positions(): ...
 - [ ] **Step 2: Run** `python -m pytest tests/test_build.py -v`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Seasons are fetched one by one; a failure names the season.
 - [ ] **Step 4: Run** the same command. Expected: PASS.
-- [ ] **Step 5: Real run (needs network, a few minutes):** `python -m f1predictor.data.build --first 2014 --last 2026`. Expected: no exception, and rows per season match the API totals: 2014: 407 rows / 19 rounds, 2022: 440 / 22, 2025: 479 / 24, 2026: 484 / 23.
+- [ ] **Step 5: Real run (needs network, a few minutes):** `python -m f1predictor.data.build --first 2014 --last 2026`. Expected: no exception, and rows per season match the API totals: 2014: 407 rows / 19 rounds, 2022: 440 / 22, 2025: 479 / 24, 2026: 484 / 22 (the schedule lists 23 rounds, but one has no results).
 - [ ] **Step 6: Commit** `Add data build command` (the parquet file stays untracked).
 
 ---
