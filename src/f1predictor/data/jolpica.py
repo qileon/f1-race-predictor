@@ -44,9 +44,10 @@ class JolpicaClient:
         cache_dir: Path,
         fetch: Fetch | None = None,
         sleep: Callable[[float], None] = time.sleep,
-        min_interval: float = 0.3,
-        max_retries: int = 5,
+        min_interval: float = 1.0,
+        max_retries: int = 6,
         page_size: int = 100,
+        backoff: float = 2.0,
     ):
         self._cache_dir = Path(cache_dir)
         self._fetch = fetch or _requests_fetch
@@ -54,6 +55,7 @@ class JolpicaClient:
         self._min_interval = min_interval
         self._max_retries = max_retries
         self._page_size = page_size
+        self._backoff = backoff
         self._last_call: float | None = None
 
     def cache_path(self, season: int, kind: Kind) -> Path:
@@ -100,7 +102,7 @@ class JolpicaClient:
                 retryable = error.status_code == 429 or 500 <= error.status_code < 600
                 if not retryable or attempt == self._max_retries:
                     raise
-                self._sleep(0.5 * 2**attempt)
+                self._sleep(self._backoff * 2**attempt)
         raise AssertionError("unreachable")
 
     def _throttle(self) -> None:
