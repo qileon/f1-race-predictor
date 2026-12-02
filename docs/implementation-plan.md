@@ -278,7 +278,7 @@ def test_summarize_has_one_row_per_season_plus_all(): ...
 
 ## Stages 2-5 (outline, detailed when reached)
 
-**Stage 2: Ranking model.** Add scikit-learn and LightGBM. Features computed only from `history` and `race` (rolling driver and constructor form, circuit history, experience, qualifying gap to pole); a feature function per concept with its own leakage test. LightGBM `lambdarank`, refit once per season boundary via `iter_races`. Report against the Stage 1 baselines with the same runner. Optional: weather via FastF1.
+**Stage 2: Ranking model.** Detailed in [stage-2-plan.md](stage-2-plan.md): driver and team form, track history and driver potential features, a LightGBM ranker refit each season, an ablation against the Stage 1 baselines and an experiment with per-driver models.
 
 **Stage 3: Skill decomposition.** Choose NumPyro or PyMC. Hierarchical model of finishing performance with driver, constructor and driver-within-constructor effects (teammate comparison identifies driver skill), era effects for the 2022 and 2026 regulation changes. Check it fits in minutes on a regular machine; simplify if not. Posterior summaries of driver vs car effects as a result in their own right.
 
