@@ -12,9 +12,9 @@ from collections.abc import Sequence
 import pandas as pd
 
 from f1predictor.eval.splits import history_before, pre_race_view
-from f1predictor.features import current, form, track
+from f1predictor.features import career, current, form, track
 
-FEATURE_GROUPS = {"current": current, "form": form, "track": track}
+FEATURE_GROUPS = {"current": current, "form": form, "track": track, "career": career}
 
 
 def feature_columns(groups: Sequence[str]) -> list[str]:
