@@ -13,6 +13,8 @@ dependencies = [
     "scipy>=1.18",
     "pyarrow>=26",
     "requests>=2.34",
+    "lightgbm>=4.7",
+    "scikit-learn>=1.9",
 ]
 
 [project.optional-dependencies]
