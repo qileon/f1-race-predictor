@@ -76,6 +76,15 @@ def test_race_without_any_qualifying_data_gets_na(results, qualifying):  # Revie
     assert table[table["round"] == 1]["qualifying_position"].notna().all()
 
 
+def test_birth_date_is_read_from_the_driver(table):
+    assert row(table, 1, "d_a")["driver_birth_date"] == pd.Timestamp("1997-09-30")
+    assert row(table, 2, "d_a")["driver_birth_date"] == pd.Timestamp("1997-09-30")
+
+
+def test_missing_birth_date_is_nat(table):  # Review Focus 3
+    assert pd.isna(row(table, 1, "d_c")["driver_birth_date"])
+
+
 def test_validate_accepts_a_good_table(table):
     validate_race_table(table)
 

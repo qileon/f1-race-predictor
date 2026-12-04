@@ -18,6 +18,7 @@ def make_table(seasons=(2022, 2023, 2024), rounds=2, drivers=("d_a", "d_b", "d_c
                         "circuit_id": f"circuit_{round_}",
                         "date": pd.Timestamp(season, round_, 1),
                         "driver_id": driver,
+                        "driver_birth_date": pd.Timestamp(1995, 1, 1),
                         "constructor_id": f"team_{i}",
                         "grid_position": i + 1,
                         "qualifying_position": i + 1,

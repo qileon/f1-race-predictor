@@ -16,7 +16,8 @@ def build_race_table(results: list[dict], qualifying: list[dict]) -> pd.DataFram
     - A pit-lane start (grid 0) is treated as starting last: grid_position is
       set to the number of cars in that race.
     - qualifying_position is NA when the driver has no qualifying result.
-    - Driver names are dropped; driver_id is the key.
+    - Driver names are dropped; driver_id is the key. The birth date is kept
+      (NaT when the API has none) so age can be computed at each race date.
     """
     qualifying_positions = {
         (int(race["season"]), int(race["round"]), row["Driver"]["driverId"]): int(row["position"])
@@ -39,6 +40,7 @@ def build_race_table(results: list[dict], qualifying: list[dict]) -> pd.DataFram
                     "circuit_id": race["Circuit"]["circuitId"],
                     "date": race["date"],
                     "driver_id": driver_id,
+                    "driver_birth_date": row["Driver"].get("dateOfBirth"),
                     "constructor_id": row["Constructor"]["constructorId"],
                     "grid_position": grid if grid > 0 else field_size,
                     "qualifying_position": qualifying_positions.get((season, round_, driver_id)),
@@ -50,6 +52,7 @@ def build_race_table(results: list[dict], qualifying: list[dict]) -> pd.DataFram
 
     table = pd.DataFrame(records, columns=RACE_TABLE_COLUMNS)
     table["date"] = pd.to_datetime(table["date"])
+    table["driver_birth_date"] = pd.to_datetime(table["driver_birth_date"], errors="coerce")
     table = table.astype(RACE_TABLE_DTYPES)
     return table.sort_values(["season", "round", "finish_position"]).reset_index(drop=True)
 

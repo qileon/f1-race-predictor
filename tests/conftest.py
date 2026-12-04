@@ -17,6 +17,7 @@ def _build_table(races):
                     "circuit_id": f"circuit_{round_}",
                     "date": pd.Timestamp(season, 1, 1) + pd.Timedelta(days=7 * round_),
                     "driver_id": driver_id,
+                    "driver_birth_date": pd.Timestamp(1995, 1, 1),
                     "constructor_id": f"team_{driver_id}",
                     "grid_position": grid,
                     "qualifying_position": grid,
