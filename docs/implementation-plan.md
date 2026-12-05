@@ -282,6 +282,6 @@ def test_summarize_has_one_row_per_season_plus_all(): ...
 
 **Stage 3: Skill decomposition.** Detailed in [stage-3-plan.md](stage-3-plan.md): qualifying times as a pace measure, a `pace` feature group, and a NumPyro hierarchical model that splits the qualifying gap into a car part and a driver part (teammate comparison identifies driver skill), with freedom at the 2022 and 2026 regulation changes. Posterior summaries of driver vs car effects are a result in their own right.
 
-**Stage 4: Simulation and probabilities.** Sample finishing orders from the fitted model; derive P(win), P(podium), P(top 10); score with log loss and Brier; calibration curves compared against Stage 2 scores converted to probabilities.
+**Stage 4: Simulation and probabilities.** Detailed in [stage-4-plan.md](stage-4-plan.md): a Plackett-Luce model fitted on earlier races and simulated, giving P(win), P(podium), P(top 10); scored with log loss, Brier score and reliability tables against simple alternatives (the historical rate of each grid slot); and a static website that shows the results.
 
 **Stage 5: Write-up.** README with method, results tables, plots and an explicit limitations section (regime changes, noise, what did not work).

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>F1 Race Predictor</title>
+  <meta name="description" content="Probabilities of a win, a podium and a top 10 finish for every driver of a Formula 1 race, with a split of car and driver pace.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="car" viewBox="0 0 72 28">
+        <rect x="1" y="4" width="6" height="20" rx="1.5" fill="currentColor"/>
+        <rect x="64" y="5" width="6" height="18" rx="1.5" fill="currentColor"/>
+        <rect x="10" y="0.5" width="14" height="7.5" rx="2.5" fill="var(--wheel)" stroke="var(--muted)" stroke-width="0.7"/>
+        <rect x="10" y="20" width="14" height="7.5" rx="2.5" fill="var(--wheel)" stroke="var(--muted)" stroke-width="0.7"/>
+        <rect x="46" y="1.5" width="11" height="6.5" rx="2.5" fill="var(--wheel)" stroke="var(--muted)" stroke-width="0.7"/>
+        <rect x="46" y="20" width="11" height="6.5" rx="2.5" fill="var(--wheel)" stroke="var(--muted)" stroke-width="0.7"/>
+        <path d="M7 10.5 H26 L33 6.5 H46 L52 11 L65 12.2 V15.8 L52 17 L46 21.5 H33 L26 17.5 H7 Z" fill="currentColor"/>
+        <ellipse cx="38" cy="14" rx="4.2" ry="2.6" fill="var(--wheel)" opacity="0.6"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-name">
+          <svg class="brand-mark" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="14" width="5" height="10" rx="1.5" fill="#7c5cff"/><rect x="10" y="8" width="5" height="16" rx="1.5" fill="#9b83ff"/><rect x="18" y="2" width="5" height="22" rx="1.5" fill="#c3b6ff"/></svg>
+          F1 Predictor
+        </div>
+        <div class="brand-tag">Simulate. Analyze. Predict.</div>
+      </div>
+      <nav class="nav" id="nav">
+        <a href="#/race" data-route="race">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h14l-3 4.5 3 4.5H5"/></svg>
+          <span>Race</span>
+        </a>
+        <a href="#/pace" data-route="pace">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/></svg>
+          <span>Car pace</span>
+        </a>
+        <a href="#/car-vs-driver" data-route="car-vs-driver">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16"/><path d="M6 20h12"/><path d="M5 8h14"/><path d="M5 8l-2.5 6a3 3 0 0 0 5 0L5 8z"/><path d="M19 8l-2.5 6a3 3 0 0 0 5 0L19 8z"/></svg>
+          <span>Car vs driver</span>
+        </a>
+        <a href="#/about" data-route="about">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+          <span>About</span>
+        </a>
+      </nav>
+      <div class="side-note">Data: 2014 to 2026<br>Forecasts for 2018 to 2026</div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <button class="theme-toggle" id="theme" type="button" aria-label="Switch between dark and light theme">Light theme</button>
+      </div>
+      <main id="view" aria-live="polite"></main>
+      <footer class="footer">
+        <span>Independent hobby project, not affiliated with Formula 1 or any team. Data from the Jolpica F1 API.</span>
+        <span>Probabilities are estimated from simulations and include uncertainty.</span>
+      </footer>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -12,7 +12,8 @@ See [docs/design.md](docs/design.md) for the idea and [docs/implementation-plan.
 - **Features and model:** a LightGBM ranker on current-race, form, track-history and driver-career features, refit every season, compared with the grid baseline in [docs/model-results.md](docs/model-results.md).
 - **Per-driver models:** a separate model for each driver was tried and is clearly worse than one shared model.
 - **Qualifying pace:** the qualifying lap times are in the race table, and a hierarchical Bayesian model (NumPyro) splits each driver's gap to pole into a car part and a driver part, see [docs/stage-3-plan.md](docs/stage-3-plan.md) and [docs/skill-results.md](docs/skill-results.md).
-- **Next:** win and podium probabilities from a race simulation built on the pace model.
+- **Probabilities:** a Plackett-Luce model, fitted on earlier races and simulated, gives every driver's chance to win, to finish on the podium and in the top 10, scored with log loss and Brier score in [docs/probability-results.md](docs/probability-results.md).
+- **Website:** a static site shows the forecasts of every race since 2018, the car pace and the car-versus-driver split, see [Website](#website).
 
 ## Baseline results (2018-2026, 195 races)
 
@@ -49,6 +50,29 @@ The skill model measures pace as the gap to the pole sitter in percent of a lap.
 - Per season, the quickest car and the car ranking come out plausible (Mercedes through 2021, Ferrari in 2022, McLaren in 2025), and the largest driver advantage over a career belongs to Verstappen (about +0.6% of a lap in the same car as the average driver).
 - Intervals are wide for drivers who always had the same teammate. The model is about qualifying, not race pace.
 
+## Race probabilities (2018-2026, 195 races)
+
+Log loss of the chance given to each event (lower is better):
+
+| Forecast | Win | Podium | Top 10 |
+|---|---|---|---|
+| Everyone equally likely | 0.197 | 0.420 | 0.693 |
+| How often each grid slot won, in earlier races | 0.113 | 0.232 | 0.512 |
+| Plackett-Luce, grid only | 0.116 | 0.236 | 0.526 |
+| Plackett-Luce, + qualifying pace | 0.114 | 0.222 | 0.503 |
+| Plackett-Luce, all features | 0.109 | 0.217 | 0.502 |
+
+The grid alone already says most of it. The model beats the grid slot rates on all three events, but for the win only by a little, and in 2025 and 2026 it was worse for the win. A first version with one noise level for the whole order was too timid at the front; letting the model learn that the front of a race follows the strengths closely, while the back is close to random, fixed that. The forecasts are close to calibrated: drivers given 20 to 35% to win won 31% of the time. Reliability tables and per-season numbers are in [docs/probability-results.md](docs/probability-results.md).
+
+## Website
+
+The site in `site/` shows, for every race since 2018, the forecast next to the result, plus the car pace and the car-versus-driver split. The data files come from the models:
+
+```
+python -m f1predictor.export_site                  # writes site/data, refits the skill model
+python -m http.server 8000 --directory site        # then open http://localhost:8000
+```
+
 ## Setup
 
 ```
@@ -58,6 +82,7 @@ python -m f1predictor.data.build        # download and build the race table
 python -m f1predictor.eval.run_baselines
 python -m f1predictor.eval.run_models   # ranking models, a few minutes
 python -m f1predictor.eval.run_skill    # driver and car skill model, a few minutes
+python -m f1predictor.eval.run_probabilities  # race probabilities, a few minutes
 ```
 
 Downloaded data is cached outside the repository. Set `F1_DATA_DIR` to choose where.
