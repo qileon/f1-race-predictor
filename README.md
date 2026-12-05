@@ -10,7 +10,8 @@ See [docs/design.md](docs/design.md) for the idea and [docs/implementation-plan.
 - **Evaluation:** a leakage-safe harness. A predictor only ever sees earlier races plus the pre-race columns of the race it predicts, and tests check that scrambling the results of the race and everything after it does not change a prediction.
 - **Baselines:** three simple predictors scored on 195 races (2018-2026), see [docs/baseline-results.md](docs/baseline-results.md).
 - **Features and model:** a LightGBM ranker on current-race, form, track-history and driver-career features, refit every season, compared with the grid baseline in [docs/model-results.md](docs/model-results.md).
-- **Next:** test whether a separate model per driver helps, see [docs/stage-2-plan.md](docs/stage-2-plan.md).
+- **Per-driver models:** a separate model for each driver was tried and is clearly worse than one shared model.
+- **Next:** a hierarchical Bayesian model that separates driver skill from car performance, and win and podium probabilities from simulation.
 
 ## Baseline results (2018-2026, 195 races)
 
@@ -32,8 +33,9 @@ See [docs/design.md](docs/design.md) for the idea and [docs/implementation-plan.
 | Ranker, + form | 0.643 | 3.50 | 43% | 1.92 |
 | Ranker, + track history | 0.644 | 3.50 | 44% | 1.94 |
 | Ranker, + driver career | 0.643 | 3.51 | 41% | 1.92 |
+| One model per driver | 0.486 | 4.46 | 27% | 1.50 |
 
-The extra features improve the order of the whole field a little (Spearman +0.02), but the model is worse than the grid at picking the winner and the podium. Details and per-season numbers are in [docs/model-results.md](docs/model-results.md).
+The extra features improve the order of the whole field a little (Spearman +0.02), but the model is worse than the grid at picking the winner and the podium. A separate model per driver is much worse than the shared one: each driver has too few races for 22 features, and his own model beat the shared one for only 1 of 27 drivers. Details and per-season numbers are in [docs/model-results.md](docs/model-results.md).
 
 ## Setup
 

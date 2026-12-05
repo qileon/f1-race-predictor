@@ -74,24 +74,38 @@ class RankerPredictor:
             self._fit(history)
             self._fitted_season = season
 
-        features = build_features(history, race, self.groups)[self.columns]
+        features = self.race_features(history, race)
         return pd.Series(-self.model.predict(features), index=race.index, dtype="float64")
 
-    def _fit(self, history: pd.DataFrame) -> None:
+    def race_features(self, history: pd.DataFrame, race: pd.DataFrame) -> pd.DataFrame:
+        """The model's feature columns for the drivers of `race`."""
+        return build_features(history, race, self.groups)[self.columns]
+
+    def history_features(self, history: pd.DataFrame) -> pd.DataFrame:
+        """The model's feature columns for every row of `history`, in chronological order.
+
+        Each race is described from the races before it only, so the rows are
+        what the model would have seen at the time. Rows keep `history`'s index.
+        """
         chronological = history.sort_values(["season", "round"], kind="stable")
-        features, labels, sizes = [], [], []
+        parts = []
         for (season, round_), rows in chronological.groupby(["season", "round"], sort=True):
             key = (int(season), int(round_))
             if key not in self._cache:
                 self._cache[key] = build_features(
                     history_before(history, *key), pre_race_view(rows), self.groups
                 )
-            features.append(self._cache[key][self.columns])
-            size = len(rows)
-            labels.append(np.clip(size - rows["finish_position"].to_numpy() + 1, 0, None))
-            sizes.append(size)
+            parts.append(self._cache[key][self.columns])
+        return pd.concat(parts)
+
+    def _fit(self, history: pd.DataFrame) -> None:
+        features = self.history_features(history)
+        rows = history.loc[features.index]
+        by_race = rows.groupby(["season", "round"], sort=False)["finish_position"]
+        sizes = by_race.transform("size")
+        labels = np.clip(sizes - rows["finish_position"] + 1, 0, None).to_numpy()
 
         model = LGBMRanker(**self.params)
-        model.fit(pd.concat(features), np.concatenate(labels), group=sizes)
+        model.fit(features, labels, group=by_race.size().to_numpy())
         self.model = model
         self.fit_count += 1

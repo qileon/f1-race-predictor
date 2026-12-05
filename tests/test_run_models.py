@@ -3,6 +3,7 @@ import pytest
 
 from f1predictor.eval.run_models import (
     compare_with_reference,
+    driver_comparison,
     feature_importance,
     format_report,
 )
@@ -77,6 +78,58 @@ def test_report_says_so_when_nothing_beats_the_reference():
     }
     text = format_report(losing, pd.Series({"grid_position": 100.0}))
     assert "No model beat grid_order" in text
+
+
+def test_driver_comparison_averages_errors_per_driver():
+    table = pd.DataFrame(
+        {
+            "season": [2024, 2024, 2024],
+            "round": [1, 2, 1],
+            "driver_id": ["d_a", "d_a", "d_b"],
+            "finish_position": [3, 5, 1],
+        }
+    )
+    records = pd.DataFrame(
+        {
+            "season": [2024, 2024, 2024],
+            "round": [1, 2, 1],
+            "driver_id": ["d_a", "d_a", "d_b"],
+            "shared_position": [5.0, 5.0, 1.0],
+            "own_position": [3.0, 4.0, 4.0],
+        }
+    )
+
+    result = driver_comparison(records, table).set_index("driver_id")
+
+    assert result.loc["d_a", "races"] == 2
+    assert result.loc["d_a", "mae_shared"] == pytest.approx(1.0)  # errors 2 and 0
+    assert result.loc["d_a", "mae_own"] == pytest.approx(0.5)  # errors 0 and 1
+    assert result.loc["d_a", "difference"] == pytest.approx(-0.5)
+    assert result.loc["d_b", "difference"] == pytest.approx(3.0)
+    assert list(result.index) == ["d_a", "d_b"]  # best improvement first
+
+
+def test_report_has_a_per_driver_verdict(summaries):
+    summaries = summaries | {"per_driver": summary({2018: 0.60, 2019: 0.60, 2020: 0.60}, {2018: 3.9, 2019: 3.9, 2020: 3.9})}
+    drivers = pd.DataFrame(
+        {
+            "driver_id": ["d_a", "d_b"],
+            "races": [30, 20],
+            "mae_shared": [3.0, 3.0],
+            "mae_own": [2.5, 3.5],
+            "difference": [-0.5, 0.5],
+        }
+    )
+
+    text = format_report(
+        summaries, pd.Series({"grid_position": 100.0}), importance_model="+form", drivers=drivers
+    )
+
+    assert "## Per-driver models" in text
+    assert "did not improve" in text
+    assert "better for 1 of 2 drivers" in text
+    assert "| d_a | 30 |" in text
+    assert "Feature importance of the last model (+form)" in text
 
 
 def test_feature_importance_is_a_sorted_share_of_total_gain(build_table):

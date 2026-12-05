@@ -16,7 +16,8 @@ from f1predictor.config import FIRST_TEST_SEASON
 from f1predictor.data.build import load_race_table
 from f1predictor.eval.baselines import grid_order
 from f1predictor.eval.run_baselines import markdown_table
-from f1predictor.eval.runner import evaluate, summarize
+from f1predictor.eval.runner import evaluate, summarize, to_positions
+from f1predictor.models.per_driver import PerDriverPredictor
 from f1predictor.models.ranker import RankerPredictor
 
 REFERENCE = "grid_order"
@@ -102,8 +103,74 @@ def _season_matrix(summaries: dict[str, pd.DataFrame], metric: str, digits: int)
     return "\n".join(lines)
 
 
-def format_report(summaries: dict[str, pd.DataFrame], importance: pd.Series) -> str:
-    """Render the comparison, the plain-language reading and the feature importance."""
+def driver_comparison(records: pd.DataFrame, table: pd.DataFrame) -> pd.DataFrame:
+    """Per driver, the position error of his own model against the shared model's.
+
+    `records` has one row per driver and race predicted with his own model:
+    season, round, driver_id, shared_position, own_position. The result lists the
+    drivers whose own model helped most first.
+    """
+    truth = table[["season", "round", "driver_id", "finish_position"]]
+    joined = records.merge(truth, on=["season", "round", "driver_id"], how="left")
+    joined["shared_error"] = (joined["shared_position"] - joined["finish_position"]).abs()
+    joined["own_error"] = (joined["own_position"] - joined["finish_position"]).abs()
+    grouped = joined.groupby("driver_id")
+    result = pd.DataFrame(
+        {
+            "races": grouped.size(),
+            "mae_shared": grouped["shared_error"].mean(),
+            "mae_own": grouped["own_error"].mean(),
+        }
+    )
+    result["difference"] = result["mae_own"] - result["mae_shared"]
+    return result.sort_values("difference", kind="stable").reset_index()
+
+
+def _per_driver_section(summaries: dict[str, pd.DataFrame], shared_name: str, drivers: pd.DataFrame) -> list[str]:
+    own, shared = summaries["per_driver"].loc["all"], summaries[shared_name].loc["all"]
+    improved = own["spearman"] > shared["spearman"] and own["mae"] < shared["mae"]
+    verdict = (
+        f"A separate model per driver {'improved on' if improved else 'did not improve on'} "
+        f"the shared model with the same features ({shared_name}): "
+        f"Spearman {own['spearman']:.3f} vs {shared['spearman']:.3f}, MAE {own['mae']:.2f} vs {shared['mae']:.2f}, "
+        f"winner hit {own['winner_hit']:.3f} vs {shared['winner_hit']:.3f}."
+    )
+    better = int((drivers["difference"] < 0).sum())
+    rows = ["| Driver | Races | MAE shared | MAE own | Difference |", "|---|---|---|---|---|"]
+    rows += [
+        f"| {r.driver_id} | {int(r.races)} | {r.mae_shared:.2f} | {r.mae_own:.2f} | {r.difference:+.2f} |"
+        for r in drivers.itertuples()
+    ]
+    return [
+        "## Per-driver models (experiment)",
+        "",
+        "Every driver with at least 30 earlier starts at the start of a season gets his own ridge regression, "
+        "trained only on his own earlier races, predicting his finishing position from the same features. "
+        "Everyone else gets the shared model's position. Own and shared predictions are not on exactly the "
+        "same scale (own ones are continuous, shared ones are whole ranks), which is a limitation of the experiment.",
+        "",
+        verdict,
+        "",
+        f"Among the {len(drivers)} drivers who had their own model, it was better for {better} of {len(drivers)} drivers "
+        "(lower mean position error than the shared model on the same races), listed best first:",
+        "",
+        *rows,
+        "",
+    ]
+
+
+def format_report(
+    summaries: dict[str, pd.DataFrame],
+    importance: pd.Series,
+    importance_model: str | None = None,
+    drivers: pd.DataFrame | None = None,
+) -> str:
+    """Render the comparison, the plain-language reading and the feature importance.
+
+    `importance_model` names the model the importance belongs to (the last one by
+    default). `drivers`, from driver_comparison, adds the per-driver section, which
+    compares the "per_driver" entry of `summaries` with `importance_model`.
+    """
     any_summary = next(iter(summaries.values()))
     seasons = [s for s in any_summary.index if s != "all"]
     comparison = compare_with_reference(summaries)
@@ -133,7 +200,8 @@ def format_report(summaries: dict[str, pd.DataFrame], importance: pd.Series) -> 
             f"{', '.join(worse_top)}. A better overall order does not mean a better prediction of the front."
         )
 
-    last = list(summaries)[-1]
+    last = importance_model or list(summaries)[-1]
+    per_driver_section = [] if drivers is None else _per_driver_section(summaries, last, drivers)
     importance_rows = ["| Feature | Share of gain (%) |", "|---|---|"]
     importance_rows += [f"| {feature} | {share:.1f} |" for feature, share in importance.items()]
 
@@ -162,6 +230,7 @@ def format_report(summaries: dict[str, pd.DataFrame], importance: pd.Series) -> 
         "",
         _season_matrix(summaries, "mae", 2),
         "",
+        *per_driver_section,
         f"## Feature importance of the last model ({last})",
         "",
         "Share of the total gain of the splits that used each feature, in the model fit at the start of "
@@ -188,8 +257,34 @@ def main(argv: list[str] | None = None) -> None:
         predictor = RankerPredictor(groups, columns)
         summaries[name] = summarize(evaluate(table, predictor, test_seasons))
         print(f"{name}: {time.time() - started:.0f}s", file=sys.stderr)
+    shared_name = list(MODELS)[-1]
 
-    report = format_report(summaries, feature_importance(predictor))
+    started = time.time()
+    per_driver = PerDriverPredictor(RankerPredictor(MODELS[shared_name][0], MODELS[shared_name][1]))
+    records = []
+
+    def recording(history, race):
+        scores = per_driver(history, race)
+        if per_driver.own_drivers:
+            used = race["driver_id"].isin(per_driver.own_drivers)
+            records.append(
+                pd.DataFrame(
+                    {
+                        "season": race["season"],
+                        "round": race["round"],
+                        "driver_id": race["driver_id"],
+                        "shared_position": to_positions(per_driver.shared(history, race), race),
+                        "own_position": to_positions(scores, race),
+                    }
+                )[used]
+            )
+        return scores
+
+    summaries["per_driver"] = summarize(evaluate(table, recording, test_seasons))
+    print(f"per_driver: {time.time() - started:.0f}s", file=sys.stderr)
+    drivers = driver_comparison(pd.concat(records), table)
+
+    report = format_report(summaries, feature_importance(predictor), shared_name, drivers)
     args.out.write_text(report, encoding="utf-8")
     print(report)
     print(f"written to {args.out}")
