@@ -280,7 +280,7 @@ def test_summarize_has_one_row_per_season_plus_all(): ...
 
 **Stage 2: Ranking model.** Detailed in [stage-2-plan.md](stage-2-plan.md): driver and team form, track history and driver potential features, a LightGBM ranker refit each season, an ablation against the Stage 1 baselines and an experiment with per-driver models.
 
-**Stage 3: Skill decomposition.** Choose NumPyro or PyMC. Hierarchical model of finishing performance with driver, constructor and driver-within-constructor effects (teammate comparison identifies driver skill), era effects for the 2022 and 2026 regulation changes. Check it fits in minutes on a regular machine; simplify if not. Posterior summaries of driver vs car effects as a result in their own right.
+**Stage 3: Skill decomposition.** Detailed in [stage-3-plan.md](stage-3-plan.md): qualifying times as a pace measure, a `pace` feature group, and a NumPyro hierarchical model that splits the qualifying gap into a car part and a driver part (teammate comparison identifies driver skill), with freedom at the 2022 and 2026 regulation changes. Posterior summaries of driver vs car effects are a result in their own right.
 
 **Stage 4: Simulation and probabilities.** Sample finishing orders from the fitted model; derive P(win), P(podium), P(top 10); score with log loss and Brier; calibration curves compared against Stage 2 scores converted to probabilities.
 
