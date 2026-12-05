@@ -78,6 +78,19 @@ def test_results_of_the_race_and_later_never_change_a_prediction(build_table, sc
     pd.testing.assert_frame_equal(real, junk)
 
 
+def test_a_shared_feature_source_changes_nothing(build_table):
+    from f1predictor.models.ranker import RankerPredictor
+
+    table = build_table(season_races(2023, 6) + season_races(2024, 2))
+    columns = ["log_grid", "grid_position", "driver_avg_finish_5"]
+    alone = PlackettLucePredictor(("current", "form"), columns, **FAST)
+    source = RankerPredictor(("current", "form"))
+    shared = PlackettLucePredictor(("current", "form"), columns, feature_source=source, **FAST)
+
+    for key, (_, result) in probabilities(table, alone, [2024]).items():
+        pd.testing.assert_frame_equal(result, probabilities(table, shared, [2024])[key][1])
+
+
 def test_refits_once_per_season(build_table):
     table = build_table(season_races(2023, 4) + season_races(2024, 3))
     predictor = PlackettLucePredictor(("current",), ["log_grid"], **FAST)

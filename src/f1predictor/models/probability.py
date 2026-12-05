@@ -61,6 +61,7 @@ class PlackettLucePredictor:
         ridge: float = DEFAULT_RIDGE,
         simulations: int = DEFAULT_SIMULATIONS,
         seed: int = 0,
+        feature_source: RankerPredictor | None = None,
     ):
         self.groups = tuple(groups)
         available = feature_columns(self.groups) + list(DERIVED)
@@ -77,12 +78,16 @@ class PlackettLucePredictor:
         self._center: pd.Series | None = None
         self._scale: pd.Series | None = None
 
-        base = [column for column in self.columns if column not in DERIVED]
-        for column in self.columns:
-            if column in DERIVED and DERIVED[column] not in base:
-                base.append(DERIVED[column])
-        # the ranker class is only used for its cached, leakage-safe feature building
-        self._features = RankerPredictor(self.groups, base)
+        # The ranker class is only used for its cached, leakage-safe feature building.
+        # Several predictors can share one source so each race's features are built once;
+        # the source must produce every column this predictor needs.
+        if feature_source is None:
+            base = [column for column in self.columns if column not in DERIVED]
+            for column in self.columns:
+                if column in DERIVED and DERIVED[column] not in base:
+                    base.append(DERIVED[column])
+            feature_source = RankerPredictor(self.groups, base)
+        self._features = feature_source
 
     def __call__(self, history: pd.DataFrame, race: pd.DataFrame) -> pd.DataFrame:
         season = int(race["season"].iloc[0])
