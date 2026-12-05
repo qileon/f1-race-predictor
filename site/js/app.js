@@ -25,7 +25,8 @@
     marussia: ['Marussia', '#9b3a5a'],
     caterham: ['Caterham', '#2f8f5b']
   };
-  const SERIES_COLORS = ['#7c5cff', '#f47230', '#00b894'];
+  const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const seriesColors = () => [cssVar('--s1'), cssVar('--s2'), cssVar('--s3')];
 
   const view = document.getElementById('view');
   const cache = {};
@@ -150,7 +151,7 @@
     const upTo = seasonData.races.filter((r) => r.round <= round);
     const series = race.drivers.slice(0, 3).map((r, i) => ({
       name: driver(r.id).short,
-      color: SERIES_COLORS[i],
+      color: seriesColors()[i],
       values: upTo.map((x) => { const f = x.drivers.find((y) => y.id === r.id); return f ? f.p_top10 : null; })
     }));
     const chart = lineChart({
@@ -166,12 +167,13 @@
     const raceOptions = calendar.map((r) => ({ value: r.round, label: `R${r.round} ${r.name.replace(' Grand Prix', '')}` }));
     view.innerHTML = `
       <section class="hero">
-        <div>
+        <svg class="hero-art" viewBox="0 0 120 48" style="color:${team(top.team).color}" aria-hidden="true"><use href="#car"/></svg>
+        <div class="hero-text">
           <div class="controls">${select('season', seasons.map((s) => ({ value: s, label: s + ' season' })), season, 'Season')}${select('round', raceOptions, round, 'Race')}</div>
           <h1>${esc(meta.name)}</h1>
           <div class="hero-meta"><span>${esc(meta.circuit)}, ${esc(meta.locality)}, ${esc(meta.country)}</span><span>${esc(formatDate(meta.date))}</span></div>
+          <p style="margin:12px 0 0"><span class="badge-backtest" title="Every forecast uses only information from before the race.">Forecast made before the race, with the result shown for comparison</span></p>
         </div>
-        <span class="badge-backtest" title="Every forecast uses only information from before the race.">Forecast made before the race, with the result shown for comparison</span>
       </section>
       <div class="grid top">
         <section class="card"><h2>Race predictions</h2>
@@ -250,8 +252,8 @@
     const chart = lineChart({
       labels: rows.map((r) => String(r.season)),
       series: [
-        { name: 'Cars (spread between teams)', color: SERIES_COLORS[0], values: rows.map((r) => r.car) },
-        { name: 'Drivers (spread between drivers)', color: SERIES_COLORS[1], values: rows.map((r) => r.driver) }
+        { name: 'Cars (spread between teams)', color: seriesColors()[0], values: rows.map((r) => r.car) },
+        { name: 'Drivers (spread between drivers)', color: seriesColors()[1], values: rows.map((r) => r.driver) }
       ],
       yMax: Math.ceil(Math.max(...rows.map((r) => r.car)) * 10) / 10 + 0.1,
       ticks: [0, 0.5, 1, 1.5], fmt: (v) => v.toFixed(1) + '%', aria: 'Spread of the cars and of the drivers per season'
@@ -323,18 +325,19 @@
   }
 
   /* ---------- theme ---------- */
-  const themeButton = document.getElementById('theme');
+  const THEMES = ['midnight', 'daylight', 'carbon', 'ocean', 'contrast'];
+  const themeSelect = document.getElementById('theme');
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    themeButton.textContent = theme === 'dark' ? 'Light theme' : 'Dark theme';
+    themeSelect.value = theme;
   }
   let stored = null;
   try { stored = localStorage.getItem('theme'); } catch (e) { stored = null; }
-  applyTheme(stored === 'light' ? 'light' : 'dark');
-  themeButton.addEventListener('click', () => {
-    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
-    try { localStorage.setItem('theme', next); } catch (e) { /* ignore */ }
+  applyTheme(THEMES.includes(stored) ? stored : 'midnight');
+  themeSelect.addEventListener('change', () => {
+    applyTheme(themeSelect.value);
+    try { localStorage.setItem('theme', themeSelect.value); } catch (e) { /* ignore */ }
+    route();
   });
 
   window.addEventListener('hashchange', route);
