@@ -9,7 +9,8 @@ See [docs/design.md](docs/design.md) for the idea and [docs/implementation-plan.
 - **Data:** race results and qualifying for 2014-2026 from the Jolpica-F1 API, cached locally and built into one table (one row per driver per race).
 - **Evaluation:** a leakage-safe harness. A predictor only ever sees earlier races plus the pre-race columns of the race it predicts, and tests check that scrambling the results of the race and everything after it does not change a prediction.
 - **Baselines:** three simple predictors scored on 195 races (2018-2026), see [docs/baseline-results.md](docs/baseline-results.md).
-- **Next:** a LightGBM ranking model with form, track-history and driver-potential features, see [docs/stage-2-plan.md](docs/stage-2-plan.md).
+- **Features and model:** a LightGBM ranker on current-race, form, track-history and driver-career features, refit every season, compared with the grid baseline in [docs/model-results.md](docs/model-results.md).
+- **Next:** test whether a separate model per driver helps, see [docs/stage-2-plan.md](docs/stage-2-plan.md).
 
 ## Baseline results (2018-2026, 195 races)
 
@@ -20,6 +21,19 @@ See [docs/design.md](docs/design.md) for the idea and [docs/implementation-plan.
 | Previous race order | 0.448 | 4.5 | 36% | 1.57 |
 
 "Everyone finishes where they started" is the bar a model has to beat.
+
+## Model results (2018-2026, 195 races)
+
+| Predictor | Spearman | Mean position error | Winner hit | Podium overlap (of 3) |
+|---|---|---|---|---|
+| Grid order | 0.623 | 3.52 | 54% | 2.05 |
+| Ranker, grid only | 0.619 | 3.56 | 54% | 2.05 |
+| Ranker, + current-race features | 0.634 | 3.58 | 45% | 1.97 |
+| Ranker, + form | 0.643 | 3.50 | 43% | 1.92 |
+| Ranker, + track history | 0.644 | 3.50 | 44% | 1.94 |
+| Ranker, + driver career | 0.643 | 3.51 | 41% | 1.92 |
+
+The extra features improve the order of the whole field a little (Spearman +0.02), but the model is worse than the grid at picking the winner and the podium. Details and per-season numbers are in [docs/model-results.md](docs/model-results.md).
 
 ## Setup
 

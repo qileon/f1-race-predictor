@@ -45,7 +45,8 @@ def _cell(column: str, value) -> str:
     return str(int(value)) if column == "races" else f"{value:.3f}"
 
 
-def _markdown_table(first_header: str, rows: dict) -> str:
+def markdown_table(first_header: str, rows: dict) -> str:
+    """One Markdown row per entry of `rows` (label -> mapping with every metric and `races`)."""
     columns = METRIC_COLUMNS + ["races"]
     lines = [
         "| " + " | ".join([first_header] + [HEADERS[c] for c in columns]) + " |",
@@ -78,7 +79,7 @@ def format_markdown(summaries: dict[str, pd.DataFrame]) -> str:
         "",
         "## Comparison over all test races",
         "",
-        _markdown_table("Baseline", {name: s.loc["all"] for name, s in summaries.items()}),
+        markdown_table("Baseline", {name: s.loc["all"] for name, s in summaries.items()}),
     ]
     for name, summary in summaries.items():
         parts += [
@@ -87,7 +88,7 @@ def format_markdown(summaries: dict[str, pd.DataFrame]) -> str:
             "",
             f"Prediction: {DESCRIPTIONS.get(name, name)}.",
             "",
-            _markdown_table("Season", {label: row for label, row in summary.iterrows()}),
+            markdown_table("Season", {label: row for label, row in summary.iterrows()}),
         ]
     return "\n".join(parts) + "\n"
 
