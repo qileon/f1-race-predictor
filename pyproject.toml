@@ -15,6 +15,7 @@ dependencies = [
     "requests>=2.34",
     "lightgbm>=4.7",
     "scikit-learn>=1.9",
+    "numpyro>=0.22",
 ]
 
 [project.optional-dependencies]
