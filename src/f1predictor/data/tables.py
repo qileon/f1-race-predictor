@@ -7,6 +7,21 @@ import pandas as pd
 from f1predictor.schema import RACE_TABLE_COLUMNS, RACE_TABLE_DTYPES
 
 
+def parse_lap_time(text: str | None) -> float | None:
+    """Seconds from a lap time like "1:29.000" or "59.100"; None for a missing or empty time."""
+    if not text:
+        return None
+    minutes, _, seconds = text.rpartition(":")
+    return (60 * int(minutes) if minutes else 0) + float(seconds)
+
+
+def best_qualifying_time(row: dict) -> float | None:
+    """The quickest of Q1, Q2 and Q3 in seconds, None if the driver set no time."""
+    times = [parse_lap_time(row.get(session)) for session in ("Q1", "Q2", "Q3")]
+    times = [t for t in times if t is not None]
+    return min(times) if times else None
+
+
 def build_race_table(results: list[dict], qualifying: list[dict]) -> pd.DataFrame:
     """One row per driver per race, sorted by season, round, finish position.
 
@@ -16,14 +31,18 @@ def build_race_table(results: list[dict], qualifying: list[dict]) -> pd.DataFram
     - A pit-lane start (grid 0) is treated as starting last: grid_position is
       set to the number of cars in that race.
     - qualifying_position is NA when the driver has no qualifying result.
+    - qualifying_time is the quickest of Q1, Q2 and Q3 in seconds, NaN when the
+      driver set no time.
     - Driver names are dropped; driver_id is the key. The birth date is kept
       (NaT when the API has none) so age can be computed at each race date.
     """
-    qualifying_positions = {
-        (int(race["season"]), int(race["round"]), row["Driver"]["driverId"]): int(row["position"])
-        for race in qualifying
-        for row in race["QualifyingResults"]
-    }
+    qualifying_positions = {}
+    qualifying_times = {}
+    for race in qualifying:
+        for row in race["QualifyingResults"]:
+            key = (int(race["season"]), int(race["round"]), row["Driver"]["driverId"])
+            qualifying_positions[key] = int(row["position"])
+            qualifying_times[key] = best_qualifying_time(row)
 
     records = []
     for race in results:
@@ -44,6 +63,7 @@ def build_race_table(results: list[dict], qualifying: list[dict]) -> pd.DataFram
                     "constructor_id": row["Constructor"]["constructorId"],
                     "grid_position": grid if grid > 0 else field_size,
                     "qualifying_position": qualifying_positions.get((season, round_, driver_id)),
+                    "qualifying_time": qualifying_times.get((season, round_, driver_id)),
                     "finish_position": int(row["position"]),
                     "status": row["status"],
                     "points": float(row["points"]),

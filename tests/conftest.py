@@ -41,6 +41,7 @@ def _build_table(races):
                 "driver_birth_date": pd.Timestamp(1995, 1, 1),
                 "constructor_id": f"team_{fields['driver_id']}",
                 "qualifying_position": fields["grid_position"],
+                "qualifying_time": 90.0 + 0.1 * fields["grid_position"],
                 "status": "Finished",
             }
             record.update(overrides)

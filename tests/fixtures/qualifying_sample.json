@@ -4,9 +4,9 @@
     "round": "1",
     "raceName": "Alpha Grand Prix",
     "QualifyingResults": [
-      {"position": "1", "Driver": {"driverId": "d_a"}},
-      {"position": "2", "Driver": {"driverId": "d_b"}},
-      {"position": "3", "Driver": {"driverId": "d_c"}},
+      {"position": "1", "Driver": {"driverId": "d_a"}, "Q1": "1:30.000", "Q2": "1:29.500", "Q3": "1:29.000"},
+      {"position": "2", "Driver": {"driverId": "d_b"}, "Q1": "1:30.500", "Q2": "1:30.000", "Q3": "1:29.800"},
+      {"position": "3", "Driver": {"driverId": "d_c"}, "Q1": "1:31.200", "Q2": "", "Q3": ""},
       {"position": "4", "Driver": {"driverId": "d_d"}}
     ]
   },
@@ -15,9 +15,9 @@
     "round": "2",
     "raceName": "Beta Grand Prix",
     "QualifyingResults": [
-      {"position": "1", "Driver": {"driverId": "d_b"}},
-      {"position": "2", "Driver": {"driverId": "d_a"}},
-      {"position": "3", "Driver": {"driverId": "d_c"}}
+      {"position": "1", "Driver": {"driverId": "d_b"}, "Q1": "59.900", "Q2": "59.500", "Q3": "59.100"},
+      {"position": "2", "Driver": {"driverId": "d_a"}, "Q1": "1:00.100", "Q2": "59.800", "Q3": "59.600"},
+      {"position": "3", "Driver": {"driverId": "d_c"}, "Q1": "1:00.900"}
     ]
   }
 ]

@@ -15,6 +15,7 @@ PRE_RACE_COLUMNS = [
     "constructor_id",
     "grid_position",
     "qualifying_position",
+    "qualifying_time",
 ]
 
 POST_RACE_COLUMNS = ["finish_position", "status", "points"]
@@ -22,7 +23,8 @@ POST_RACE_COLUMNS = ["finish_position", "status", "points"]
 RACE_TABLE_COLUMNS = PRE_RACE_COLUMNS + POST_RACE_COLUMNS
 
 # pandas dtypes of the race table. qualifying_position is nullable because a
-# driver can have no qualifying result.
+# driver can have no qualifying result; qualifying_time (seconds) is NaN when he
+# set no time.
 RACE_TABLE_DTYPES = {
     "season": "int64",
     "round": "int64",
@@ -34,6 +36,7 @@ RACE_TABLE_DTYPES = {
     "constructor_id": "string",
     "grid_position": "int64",
     "qualifying_position": "Int64",
+    "qualifying_time": "float64",
     "finish_position": "int64",
     "status": "string",
     "points": "float64",

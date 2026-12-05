@@ -22,6 +22,7 @@ def make_table(seasons=(2022, 2023, 2024), rounds=2, drivers=("d_a", "d_b", "d_c
                         "constructor_id": f"team_{i}",
                         "grid_position": i + 1,
                         "qualifying_position": i + 1,
+                        "qualifying_time": 90.0 + 0.1 * (i + 1),
                         "finish_position": len(drivers) - i,
                         "status": "Finished",
                         "points": float(10 * (len(drivers) - i)),

@@ -85,6 +85,21 @@ def test_missing_birth_date_is_nat(table):  # Review Focus 3
     assert pd.isna(row(table, 1, "d_c")["driver_birth_date"])
 
 
+def test_qualifying_time_is_the_best_of_q1_q2_q3_in_seconds(table):
+    assert row(table, 1, "d_a")["qualifying_time"] == pytest.approx(89.0)
+    assert row(table, 1, "d_b")["qualifying_time"] == pytest.approx(89.8)
+    # eliminated in Q1: empty Q2 and Q3 strings are ignored
+    assert row(table, 1, "d_c")["qualifying_time"] == pytest.approx(91.2)
+    # times below a minute have no minutes part
+    assert row(table, 2, "d_b")["qualifying_time"] == pytest.approx(59.1)
+    assert row(table, 2, "d_c")["qualifying_time"] == pytest.approx(60.9)
+
+
+def test_driver_without_times_has_na_qualifying_time(table):  # Review Focus 3
+    assert pd.isna(row(table, 1, "d_d")["qualifying_time"])  # classified, but no time given
+    assert pd.isna(row(table, 2, "d_d")["qualifying_time"])  # no qualifying row at all
+
+
 def test_validate_accepts_a_good_table(table):
     validate_race_table(table)
 
