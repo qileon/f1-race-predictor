@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from f1predictor.export_site import circuit_winners, directory, race_payloads
+from f1predictor.export_site import calendar_entry, circuit_winners, directory, race_payloads
 
 
 def result_row(number, driver_id, given, family, team_id, team_name, position, grid):
@@ -84,3 +84,45 @@ def test_race_payload_has_one_entry_per_driver_ordered_by_win_chance():
         "expected_finish": 1.5, "finish_sd": 0.8, "expected_points": 20.5,
     }
     assert race["drivers"][1]["p_win"] == pytest.approx(0.2)
+
+
+def forecast_rows(finish):
+    return pd.DataFrame(
+        {
+            "season": [2026, 2026],
+            "round": [23, 23],
+            "driver_id": ["a", "b"],
+            "constructor_id": ["x", "y"],
+            "grid_position": [2, 1],
+            "finish_position": finish,
+            "p_win": [0.2, 0.7],
+            "p_podium": [0.5, 0.9],
+            "p_top10": [0.9, 0.99],
+            "expected_finish": [3.0, 1.5],
+            "finish_sd": [1.2, 0.8],
+            "expected_points": [14.0, 20.5],
+        }
+    )
+
+
+def test_a_race_without_a_result_is_marked_as_upcoming():
+    race = race_payloads(forecast_rows([float("nan"), float("nan")]))[2026][0]
+    assert race["upcoming"] is True
+    assert all(d["finish"] is None for d in race["drivers"])
+
+
+def test_a_race_with_a_result_is_not_marked_as_upcoming():
+    race = race_payloads(forecast_rows([1, 2]))[2026][0]
+    assert "upcoming" not in race
+
+
+def test_calendar_entry_reads_a_scheduled_race():
+    schedule = {
+        "season": "2026", "round": "23", "raceName": "Abu Dhabi Grand Prix", "date": "2026-12-06",
+        "Circuit": {"circuitId": "yas_marina", "circuitName": "Yas Marina Circuit",
+                    "Location": {"locality": "Abu Dhabi", "country": "UAE"}},
+    }
+    assert calendar_entry(schedule) == {
+        "round": 23, "name": "Abu Dhabi Grand Prix", "date": "2026-12-06",
+        "circuit_id": "yas_marina", "circuit": "Yas Marina Circuit", "locality": "Abu Dhabi", "country": "UAE",
+    }
