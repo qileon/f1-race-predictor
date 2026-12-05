@@ -29,7 +29,11 @@ MODELS = {
     "+form": (("current", "form"), None),
     "+track": (("current", "form", "track"), None),
     "+career": (("current", "form", "track", "career"), None),
+    "+pace": (("current", "form", "track", "career", "pace"), None),
 }
+
+# the per-driver experiment keeps its shared model from before the pace features
+PER_DRIVER_BASE = "+career"
 
 DEFAULT_OUT = Path(__file__).resolve().parents[3] / "docs" / "model-results.md"
 
@@ -47,7 +51,9 @@ FEATURE_SETS = (
     "- `+current`: grid, qualifying position, field size, grid position against the teammate.\n"
     "- `+form`: adds recent form of the driver and of the team, DNF rates, championship standing.\n"
     "- `+track`: adds the driver's and the team's history at this circuit.\n"
-    "- `+career`: adds age, experience, recent trend and performance against the teammate."
+    "- `+career`: adds age, experience, recent trend and performance against the teammate.\n"
+    "- `+pace`: adds the qualifying lap time gap to pole, in percent, for the driver and the team, "
+    "this race and recently."
 )
 
 
@@ -164,12 +170,14 @@ def format_report(
     importance: pd.Series,
     importance_model: str | None = None,
     drivers: pd.DataFrame | None = None,
+    per_driver_base: str | None = None,
 ) -> str:
     """Render the comparison, the plain-language reading and the feature importance.
 
     `importance_model` names the model the importance belongs to (the last one by
     default). `drivers`, from driver_comparison, adds the per-driver section, which
-    compares the "per_driver" entry of `summaries` with `importance_model`.
+    compares the "per_driver" entry of `summaries` with `per_driver_base` (by
+    default `importance_model`).
     """
     any_summary = next(iter(summaries.values()))
     seasons = [s for s in any_summary.index if s != "all"]
@@ -201,7 +209,8 @@ def format_report(
         )
 
     last = importance_model or list(summaries)[-1]
-    per_driver_section = [] if drivers is None else _per_driver_section(summaries, last, drivers)
+    base = per_driver_base or last
+    per_driver_section = [] if drivers is None else _per_driver_section(summaries, base, drivers)
     importance_rows = ["| Feature | Share of gain (%) |", "|---|---|"]
     importance_rows += [f"| {feature} | {share:.1f} |" for feature, share in importance.items()]
 
@@ -257,10 +266,11 @@ def main(argv: list[str] | None = None) -> None:
         predictor = RankerPredictor(groups, columns)
         summaries[name] = summarize(evaluate(table, predictor, test_seasons))
         print(f"{name}: {time.time() - started:.0f}s", file=sys.stderr)
-    shared_name = list(MODELS)[-1]
+    last_name = list(MODELS)[-1]
+    importance = feature_importance(predictor)
 
     started = time.time()
-    per_driver = PerDriverPredictor(RankerPredictor(MODELS[shared_name][0], MODELS[shared_name][1]))
+    per_driver = PerDriverPredictor(RankerPredictor(MODELS[PER_DRIVER_BASE][0], MODELS[PER_DRIVER_BASE][1]))
     records = []
 
     def recording(history, race):
@@ -284,7 +294,7 @@ def main(argv: list[str] | None = None) -> None:
     print(f"per_driver: {time.time() - started:.0f}s", file=sys.stderr)
     drivers = driver_comparison(pd.concat(records), table)
 
-    report = format_report(summaries, feature_importance(predictor), shared_name, drivers)
+    report = format_report(summaries, importance, last_name, drivers, PER_DRIVER_BASE)
     args.out.write_text(report, encoding="utf-8")
     print(report)
     print(f"written to {args.out}")

@@ -122,14 +122,18 @@ def test_report_has_a_per_driver_verdict(summaries):
     )
 
     text = format_report(
-        summaries, pd.Series({"grid_position": 100.0}), importance_model="+form", drivers=drivers
+        summaries,
+        pd.Series({"grid_position": 100.0}),
+        importance_model="+track",
+        drivers=drivers,
+        per_driver_base="+form",
     )
 
     assert "## Per-driver models" in text
-    assert "did not improve" in text
+    assert "did not improve on the shared model with the same features (+form)" in text
     assert "better for 1 of 2 drivers" in text
     assert "| d_a | 30 |" in text
-    assert "Feature importance of the last model (+form)" in text
+    assert "Feature importance of the last model (+track)" in text
 
 
 def test_feature_importance_is_a_sorted_share_of_total_gain(build_table):
