@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="midnight">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,49 +10,23 @@
 <body>
   <div class="shell">
     <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-name">
-          <svg class="brand-mark" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="14" width="5" height="10" rx="1.5" fill="#7c5cff"/><rect x="10" y="8" width="5" height="16" rx="1.5" fill="#9b83ff"/><rect x="18" y="2" width="5" height="22" rx="1.5" fill="#c3b6ff"/></svg>
-          F1 Predictor
-        </div>
-        <div class="brand-tag">Simulate. Analyze. Predict.</div>
-      </div>
+      <a class="brand" href="#/race">F1 Predictor</a>
       <nav class="nav" id="nav">
-        <a href="#/race" data-route="race">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h14l-3 4.5 3 4.5H5"/></svg>
-          <span>Race</span>
-        </a>
-        <a href="#/pace" data-route="pace">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/></svg>
-          <span>Car pace</span>
-        </a>
-        <a href="#/car-vs-driver" data-route="car-vs-driver">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16"/><path d="M6 20h12"/><path d="M5 8h14"/><path d="M5 8l-2.5 6a3 3 0 0 0 5 0L5 8z"/><path d="M19 8l-2.5 6a3 3 0 0 0 5 0L19 8z"/></svg>
-          <span>Car vs driver</span>
-        </a>
-        <a href="#/about" data-route="about">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
-          <span>About</span>
-        </a>
+        <a href="#/race" data-route="race">Race forecast</a>
+        <a href="#/pace" data-route="pace">Fastest cars</a>
+        <a href="#/car-vs-driver" data-route="car-vs-driver">Car or driver?</a>
+        <a href="#/about" data-route="about">How it works</a>
       </nav>
-      <div class="side-note">Data: 2014 to 2026<br>Forecasts for 2018 to 2026</div>
+      <div class="mode" role="group" aria-label="Colour mode">
+        <button type="button" data-mode="light" aria-pressed="false">Light</button>
+        <button type="button" data-mode="dark" aria-pressed="true">Dark</button>
+      </div>
     </aside>
 
     <div class="main">
-      <div class="topbar">
-        <label class="theme-picker" for="theme">Theme
-          <select id="theme" aria-label="Color theme">
-            <option value="midnight">Midnight</option>
-            <option value="daylight">Daylight</option>
-            <option value="carbon">Carbon</option>
-            <option value="ocean">Ocean</option>
-            <option value="contrast">High contrast</option>
-          </select>
-        </label>
-      </div>
       <main id="view" aria-live="polite"></main>
       <footer class="footer">
-        <span>Independent hobby project, not affiliated with Formula 1 or any team. Data from the Jolpica F1 API.</span>
+        <span>Independent hobby project, not affiliated with Formula 1 or any team. Race data from the Jolpica F1 API, practice and qualifying sessions from OpenF1.</span>
         <span>Probabilities are estimated from simulations and include uncertainty.</span>
       </footer>
     </div>

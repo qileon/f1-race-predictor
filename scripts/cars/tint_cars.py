@@ -25,14 +25,26 @@ def team_colours() -> dict[str, str]:
     return {m[0]: m[1] for m in re.findall(r"(\w+): \['[^']*', '(#[0-9a-fA-F]{6})'\]", table)}
 
 
+# Boxes (as fractions of the template) around the four tyres, which stay black.
+TYRE_BOXES = [(0.10, 0.23, 0.0, 0.23), (0.10, 0.23, 0.77, 1.0), (0.75, 0.875, 0.0, 0.23), (0.75, 0.875, 0.77, 1.0)]
+
+
+def tyre_mask(height: int, width: int) -> np.ndarray:
+    mask = np.zeros((height, width), dtype=bool)
+    for x0, x1, y0, y1 in TYRE_BOXES:
+        mask[int(y0 * height) : int(y1 * height), int(x0 * width) : int(x1 * width)] = True
+    return mask
+
+
 def tint(template: Image.Image, colour: str) -> Image.Image:
+    """Paint the light bodywork in `colour`, keeping its shading; tyres and carbon stay as they are."""
     pixels = np.array(template).astype(float)
     rgb = pixels[..., :3]
     light = rgb.mean(axis=2, keepdims=True) / 255
-    weight = np.clip((light - 0.55) / 0.3, 0, 1)
+    weight = np.clip((light - 0.30) / 0.18, 0, 1) * (~tyre_mask(*pixels.shape[:2]))[..., None]
     base = np.array([int(colour[i : i + 2], 16) for i in (1, 3, 5)], dtype=float)[None, None, :]
-    painted = base * np.clip(light * 1.05, 0, 1)
-    pixels[..., :3] = rgb * (1 - weight) + painted * weight
+    painted = base * (light / 0.85)
+    pixels[..., :3] = np.clip(rgb * (1 - weight) + painted * weight, 0, 255)
     return Image.fromarray(pixels.astype(np.uint8), "RGBA")
 
 
