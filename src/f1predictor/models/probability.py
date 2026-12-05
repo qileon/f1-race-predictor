@@ -6,8 +6,10 @@ win, to finish on the podium and in the top 10, the expected finish and its spre
 and the expected points. They come from simulating the race many times.
 
 The model is refit at the start of every season on the full finishing orders of all
-earlier races. Features are standardised and missing values filled with the median,
-both from the history only.
+earlier races. Besides the weights it learns how sharply each place of the order follows
+the strengths: the front is much more predictable than the back, where retirements make
+the order close to random. Features are standardised and missing values filled with the
+median, both from the history only.
 """
 
 from __future__ import annotations
@@ -19,15 +21,19 @@ import pandas as pd
 
 from f1predictor.features import feature_columns
 from f1predictor.models.plackett_luce import (
-    fit_weights,
+    fit_staged,
     simulate_positions,
     summarize_positions,
 )
 from f1predictor.models.ranker import RankerPredictor
 
 MIN_RACES_TO_FIT = 2
+# The ridge penalty and the number of stages were chosen on the 2016 and 2017 seasons
+# (lowest mean log loss over the three events: ridge 1 and 10 with 1, 4, 8 and 12 stages,
+# and ridge 10 with 16 and 22 stages), before the test seasons.
 DEFAULT_RIDGE = 10.0
 DEFAULT_SIMULATIONS = 5000
+DEFAULT_STAGES = 12
 
 # Columns computed here from the others rather than by a feature group.
 DERIVED = {"log_grid": "grid_position"}
@@ -60,6 +66,7 @@ class PlackettLucePredictor:
         columns: Sequence[str] | None = None,
         ridge: float = DEFAULT_RIDGE,
         simulations: int = DEFAULT_SIMULATIONS,
+        stages: int = DEFAULT_STAGES,
         seed: int = 0,
         feature_source: RankerPredictor | None = None,
     ):
@@ -71,9 +78,11 @@ class PlackettLucePredictor:
             raise ValueError(f"columns {unknown} are not produced by the groups {self.groups}")
         self.ridge = ridge
         self.simulations = simulations
+        self.stages = stages
         self.seed = seed
         self.fit_count = 0
         self.weights: np.ndarray | None = None
+        self.scales: np.ndarray | None = None
         self._fitted_season: int | None = None
         self._center: pd.Series | None = None
         self._scale: pd.Series | None = None
@@ -100,7 +109,9 @@ class PlackettLucePredictor:
                 self._fitted_season = season
             utility = self._inputs(self._features.race_features(history, race)) @ self.weights
 
-        summary = summarize_positions(simulate_positions(utility, self.simulations, self.seed))
+        summary = summarize_positions(
+            simulate_positions(utility, self.simulations, self.seed, stage_scales=self.scales)
+        )
         summary.index = race.index
         return summary
 
@@ -132,7 +143,7 @@ class PlackettLucePredictor:
             mask = race_ids == race_id
             x_by_race.append(standardised[mask])
             position_by_race.append(_unique_positions(finish[mask]))
-        self.weights = fit_weights(x_by_race, position_by_race, self.ridge)
+        self.weights, self.scales = fit_staged(x_by_race, position_by_race, self.ridge, self.stages)
         self.fit_count += 1
 
 

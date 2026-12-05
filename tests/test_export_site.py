@@ -1,0 +1,86 @@
+import pandas as pd
+import pytest
+
+from f1predictor.export_site import circuit_winners, directory, race_payloads
+
+
+def result_row(number, driver_id, given, family, team_id, team_name, position, grid):
+    return {
+        "number": str(number),
+        "position": str(position),
+        "grid": str(grid),
+        "Driver": {"driverId": driver_id, "permanentNumber": str(number), "code": family[:3].upper(),
+                   "givenName": given, "familyName": family},
+        "Constructor": {"constructorId": team_id, "name": team_name},
+    }
+
+
+RESULTS = [
+    {
+        "season": "2024", "round": "1", "raceName": "Bahrain Grand Prix", "date": "2024-03-02",
+        "Circuit": {"circuitId": "bahrain", "circuitName": "Bahrain International Circuit",
+                    "Location": {"locality": "Sakhir", "country": "Bahrain"}},
+        "Results": [
+            result_row(1, "max_verstappen", "Max", "Verstappen", "red_bull", "Red Bull", 1, 1),
+            result_row(16, "leclerc", "Charles", "Leclerc", "ferrari", "Ferrari", 2, 2),
+        ],
+    },
+    {
+        "season": "2024", "round": "2", "raceName": "Saudi Arabian Grand Prix", "date": "2024-03-09",
+        "Circuit": {"circuitId": "jeddah", "circuitName": "Jeddah Corniche Circuit",
+                    "Location": {"locality": "Jeddah", "country": "Saudi Arabia"}},
+        "Results": [
+            result_row(1, "max_verstappen", "Max", "Verstappen", "red_bull", "Red Bull", 1, 1),
+        ],
+    },
+]
+
+
+def test_directory_lists_races_drivers_and_teams():
+    result = directory(RESULTS)
+
+    assert result["races"]["2024"][0] == {
+        "round": 1, "name": "Bahrain Grand Prix", "date": "2024-03-02",
+        "circuit_id": "bahrain", "circuit": "Bahrain International Circuit",
+        "locality": "Sakhir", "country": "Bahrain",
+    }
+    assert result["drivers"]["leclerc"] == {"name": "Charles Leclerc", "short": "C. Leclerc", "code": "LEC", "number": 16}
+    assert result["teams"]["red_bull"] == "Red Bull"
+
+
+def test_circuit_winners_are_listed_newest_first():
+    assert circuit_winners(RESULTS, keep=3) == {
+        "bahrain": [{"season": 2024, "driver": "max_verstappen"}],
+        "jeddah": [{"season": 2024, "driver": "max_verstappen"}],
+    }
+
+
+def test_race_payload_has_one_entry_per_driver_ordered_by_win_chance():
+    rows = pd.DataFrame(
+        {
+            "season": [2024, 2024],
+            "round": [1, 1],
+            "driver_id": ["a", "b"],
+            "constructor_id": ["x", "y"],
+            "grid_position": [2, 1],
+            "finish_position": [1, 2],
+            "p_win": [0.2, 0.7],
+            "p_podium": [0.5, 0.9],
+            "p_top10": [0.9, 0.99],
+            "expected_finish": [3.0, 1.5],
+            "finish_sd": [1.2, 0.8],
+            "expected_points": [14.0, 20.5],
+        }
+    )
+
+    payload = race_payloads(rows)
+
+    assert list(payload) == [2024]
+    race = payload[2024][0]
+    assert race["round"] == 1
+    assert [d["id"] for d in race["drivers"]] == ["b", "a"]
+    assert race["drivers"][0] == {
+        "id": "b", "team": "y", "grid": 1, "finish": 2, "p_win": 0.7, "p_podium": 0.9, "p_top10": 0.99,
+        "expected_finish": 1.5, "finish_sd": 0.8, "expected_points": 20.5,
+    }
+    assert race["drivers"][1]["p_win"] == pytest.approx(0.2)

@@ -16,6 +16,8 @@ Everything in the Global Constraints of [implementation-plan.md](implementation-
 
 A Plackett-Luce model. Every driver gets a strength (a *utility*) that is a linear function of his pre-race features, and the finishing order is the order of strength plus independent random noise (Gumbel noise, which is exactly what makes the model a Plackett-Luce model). The weights are fitted by maximum likelihood on the full finishing orders of all earlier races, with a ridge penalty, and refit at the start of every season, like the ranker.
 
+A first version with one noise level for the whole order was too timid: the front of a race follows the strengths closely, while the back is full of retirements and close to random, and a single noise level has to compromise between the two. So the model also learns a sharpness for each place of the order (the first place has the sharpness 1, places 2 to 11 each have their own, the rest share one), and the race is simulated place by place. The ridge penalty and the number of places with their own sharpness are chosen on 2016 and 2017.
+
 It is chosen over the LightGBM ranker of Stage 2 because the ranker gives scores with no scale, so there is no way to turn them into probabilities, while this model is a probability model by construction.
 
 ## Tasks

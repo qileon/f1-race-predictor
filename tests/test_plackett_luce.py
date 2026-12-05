@@ -98,3 +98,50 @@ def test_expected_points_follow_the_scoring_system():
     assert summary["expected_points"].tolist() == pytest.approx([25.0, 16.5, 16.5])
     assert summary["finish_sd"].tolist() == pytest.approx([0.0, 0.5, 0.5])
     assert isinstance(summary, pd.DataFrame)
+
+
+def staged_races(weights, scales, races=400, drivers=12, seed=0):
+    """Races where the k-th place is chosen with a sharpness of scales[min(k, len - 1)]."""
+    rng = np.random.default_rng(seed)
+    weights = np.asarray(weights, dtype=float)
+    features, positions = [], []
+    for _ in range(races):
+        x = rng.normal(size=(drivers, len(weights)))
+        position = simulate_positions(x @ weights, 1, seed=int(rng.integers(1 << 30)), stage_scales=scales)[0]
+        features.append(x)
+        positions.append(position)
+    return features, positions
+
+
+def test_staged_fit_recovers_how_much_less_predictable_the_back_is():
+    from f1predictor.models.plackett_luce import fit_staged
+
+    truth_scales = [1.0, 0.5, 0.25]
+    features, positions = staged_races([1.5, -0.7], truth_scales)
+
+    weights, scales = fit_staged(features, positions, ridge=0.1, stages=3)
+
+    assert weights == pytest.approx([1.5, -0.7], abs=0.3)
+    assert scales == pytest.approx(truth_scales, abs=0.15)
+    assert scales[0] == 1.0
+
+
+def test_staged_fit_with_one_stage_matches_the_plain_fit():
+    from f1predictor.models.plackett_luce import fit_staged
+
+    features, positions = simulated_races([1.0, -0.5])
+
+    weights, scales = fit_staged(features, positions, ridge=0.1, stages=1)
+
+    assert weights == pytest.approx(fit_weights(features, positions, ridge=0.1), abs=1e-3)
+    assert scales.tolist() == [1.0]
+
+
+def test_sharp_early_stages_make_the_winner_certain_and_the_rest_random():
+    utility = np.array([2.0, 1.0, 0.0, -1.0])
+    positions = simulate_positions(utility, simulations=4000, seed=0, stage_scales=[8.0, 0.0])
+    summary = summarize_positions(positions)
+
+    assert summary.loc[0, "p_win"] > 0.99
+    assert summary["expected_finish"].iloc[1:].tolist() == pytest.approx([3.0] * 3, abs=0.1)
+    assert (np.sort(positions, axis=1) == np.arange(1, 5)).all()
