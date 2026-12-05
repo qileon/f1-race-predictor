@@ -167,7 +167,7 @@
     const raceOptions = calendar.map((r) => ({ value: r.round, label: `R${r.round} ${r.name.replace(' Grand Prix', '')}` }));
     view.innerHTML = `
       <section class="hero">
-        <svg class="hero-art" viewBox="0 0 120 48" style="color:${team(top.team).color}" aria-hidden="true"><use href="#car"/></svg>
+        <svg class="hero-art" viewBox="0 0 120 44" style="color:${team(top.team).color}" aria-hidden="true"><use href="#car"/></svg>
         <div class="hero-text">
           <div class="controls">${select('season', seasons.map((s) => ({ value: s, label: s + ' season' })), season, 'Season')}${select('round', raceOptions, round, 'Race')}</div>
           <h1>${esc(meta.name)}</h1>

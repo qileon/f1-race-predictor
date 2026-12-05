@@ -4,7 +4,7 @@
   --line: rgba(255, 255, 255, 0.08); --text: #f1effa; --muted: #9a96b8;
   --accent: #7c5cff; --accent-text: #a794ff; --accent-soft: rgba(124, 92, 255, 0.18);
   --win: #6d4aff; --podium: #8f78ff; --top10: #c3b6ff; --on-bar: #ffffff; --on-top10: #2a2250;
-  --good: #3ddc97; --bad: #ff6b6b; --wheel: #07060f; --rim: #6b6790; --grid-line: rgba(255, 255, 255, 0.08);
+  --good: #3ddc97; --bad: #ff6b6b; --wheel: #07060f; --tyre: #2b2845; --rim: #6b6790; --grid-line: rgba(255, 255, 255, 0.08);
   --s1: #7c5cff; --s2: #f47230; --s3: #00b894;
   --font: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
 }
@@ -13,7 +13,7 @@
   --line: rgba(20, 16, 50, 0.1); --text: #1a1633; --muted: #6a6688;
   --accent: #5b3df5; --accent-text: #5b3df5; --accent-soft: rgba(91, 61, 245, 0.12);
   --win: #5b3df5; --podium: #8f78ff; --top10: #cfc6ff; --on-bar: #ffffff; --on-top10: #2a2250;
-  --good: #1a9b62; --bad: #d33f3f; --wheel: #1a1633; --rim: #8b87a8; --grid-line: rgba(20, 16, 50, 0.1);
+  --good: #1a9b62; --bad: #d33f3f; --wheel: #1a1633; --tyre: #2e2c3f; --rim: #8b87a8; --grid-line: rgba(20, 16, 50, 0.1);
   --s1: #5b3df5; --s2: #d2561a; --s3: #00896d;
 }
 :root[data-theme="carbon"] {
@@ -21,7 +21,7 @@
   --line: rgba(255, 255, 255, 0.09); --text: #f2f2f3; --muted: #9b9ba1;
   --accent: #e10600; --accent-text: #ff5a52; --accent-soft: rgba(225, 6, 0, 0.18);
   --win: #e10600; --podium: #ff6a63; --top10: #ffc2be; --on-bar: #ffffff; --on-top10: #3a0b09;
-  --good: #3ddc97; --bad: #ff8a80; --wheel: #050505; --rim: #70707a; --grid-line: rgba(255, 255, 255, 0.09);
+  --good: #3ddc97; --bad: #ff8a80; --wheel: #050505; --tyre: #303036; --rim: #70707a; --grid-line: rgba(255, 255, 255, 0.09);
   --s1: #ff4d44; --s2: #f2c230; --s3: #4cc9f0;
 }
 :root[data-theme="ocean"] {
@@ -29,7 +29,7 @@
   --line: rgba(160, 220, 255, 0.12); --text: #e8f5ff; --muted: #86a9c2;
   --accent: #19b5d8; --accent-text: #5fd6f0; --accent-soft: rgba(25, 181, 216, 0.18);
   --win: #0b8fb3; --podium: #34b5d6; --top10: #a6e4f3; --on-bar: #ffffff; --on-top10: #08334a;
-  --good: #3ddc97; --bad: #ff7b7b; --wheel: #030b12; --rim: #5f87a0; --grid-line: rgba(160, 220, 255, 0.12);
+  --good: #3ddc97; --bad: #ff7b7b; --wheel: #030b12; --tyre: #14354f; --rim: #5f87a0; --grid-line: rgba(160, 220, 255, 0.12);
   --s1: #34c5e8; --s2: #ffa94d; --s3: #7ee08a;
 }
 :root[data-theme="contrast"] {
@@ -37,7 +37,7 @@
   --line: rgba(255, 255, 255, 0.45); --text: #ffffff; --muted: #d6d6d6;
   --accent: #ffd400; --accent-text: #ffd400; --accent-soft: rgba(255, 212, 0, 0.2);
   --win: #ffd400; --podium: #00c2ff; --top10: #ffffff; --on-bar: #000000; --on-top10: #000000;
-  --good: #3dff9a; --bad: #ff6b6b; --wheel: #000000; --rim: #ffffff; --grid-line: rgba(255, 255, 255, 0.35);
+  --good: #3dff9a; --bad: #ff6b6b; --wheel: #000000; --tyre: #161616; --rim: #ffffff; --grid-line: rgba(255, 255, 255, 0.35);
   --s1: #ffd400; --s2: #00c2ff; --s3: #ff4fd8;
 }
 
@@ -125,7 +125,7 @@ td.driver { white-space: nowrap; }
 td.num { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
 th.num { text-align: right; }
 .driver-cell { display: flex; align-items: center; gap: 10px; }
-.car { width: 72px; height: 29px; flex: none; }
+.car { width: 72px; height: 26.4px; flex: none; }
 .number-chip {
   font-size: 11px; color: var(--muted); border: 1px solid var(--line);
   border-radius: 6px; padding: 0 5px; margin-left: 6px;
@@ -144,7 +144,7 @@ th.num { text-align: right; }
 .show-all:hover { color: var(--text); border-color: var(--accent); }
 
 .summary-hero { display: flex; align-items: center; gap: 16px; }
-.summary-hero .car { width: 150px; height: 60px; }
+.summary-hero .car { width: 150px; height: 55px; }
 .summary-name { font-size: 24px; font-weight: 600; line-height: 1.1; }
 .summary-win { color: var(--accent-text); font-weight: 500; }
 .summary-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
@@ -159,7 +159,7 @@ th.num { text-align: right; }
 .rows { display: flex; flex-direction: column; gap: 8px; }
 .row { display: grid; grid-template-columns: 140px minmax(0, 1fr) 60px; align-items: center; gap: 10px; }
 .row .label { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
-.row .label .car { width: 50px; height: 20px; }
+.row .label .car { width: 50px; height: 18.3px; }
 .row .label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .track { position: relative; height: 16px; background: var(--card-2); border-radius: 4px; }
 .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; }
