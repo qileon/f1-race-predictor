@@ -38,7 +38,8 @@
   const team = (id) => { const t = TEAMS[id]; return { name: t ? t[0] : titleize(id), color: t ? t[1] : '#8a8aa0' }; };
   const driver = (id) => (index.drivers[id] || { name: titleize(id), short: titleize(id), number: '' });
   const pct = (p) => (p > 0 && p < 0.01 ? '<1%' : Math.round(p * 100) + '%');
-  const carIcon = (teamId) => `<svg class="car" style="color:${team(teamId).color}" aria-hidden="true"><use href="#car"/></svg>`;
+  const carSrc = (teamId) => `img/cars/${TEAMS[teamId] ? teamId : 'default'}.webp`;
+  const carIcon = (teamId) => `<img class="car" src="${carSrc(teamId)}" alt="" loading="lazy">`;
   const formatDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
   async function getJson(path) {
@@ -167,7 +168,7 @@
     const raceOptions = calendar.map((r) => ({ value: r.round, label: `R${r.round} ${r.name.replace(' Grand Prix', '')}` }));
     view.innerHTML = `
       <section class="hero">
-        <svg class="hero-art" viewBox="0 0 120 44" style="color:${team(top.team).color}" aria-hidden="true"><use href="#car"/></svg>
+        <img class="hero-art" src="${carSrc(top.team)}" alt="">
         <div class="hero-text">
           <div class="controls">${select('season', seasons.map((s) => ({ value: s, label: s + ' season' })), season, 'Season')}${select('round', raceOptions, round, 'Race')}</div>
           <h1>${esc(meta.name)}</h1>

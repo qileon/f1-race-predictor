@@ -8,67 +8,6 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-      <symbol id="car" viewBox="0 0 120 44">
-        <g fill="var(--tyre)" stroke="var(--rim)" stroke-width="0.6">
-          <rect x="6" y="0.2" width="16" height="8.8" rx="3.4"/>
-          <rect x="6" y="35" width="16" height="8.8" rx="3.4"/>
-          <rect x="84.6" y="0.2" width="15.8" height="6.8" rx="3"/>
-          <rect x="84.6" y="37" width="15.8" height="6.8" rx="3"/>
-        </g>
-        <g stroke="var(--rim)" stroke-width="0.7" opacity="0.5" stroke-linecap="round">
-          <path d="M9 4.6 H19"/><path d="M9 39.4 H19"/><path d="M88 3.6 H97"/><path d="M88 40.4 H97"/>
-        </g>
-        <g stroke="var(--wheel)" stroke-width="0.8" stroke-linecap="round" fill="none" opacity="0.9">
-          <path d="M88 18.5 L90.5 7"/><path d="M95.5 19 L93 7"/><path d="M88 25.5 L90.5 37"/><path d="M95.5 25 L93 37"/>
-          <path d="M16 19.5 L12.5 9"/><path d="M22 19 L17 9"/><path d="M16 24.5 L12.5 35"/><path d="M22 25 L17 35"/>
-        </g>
-        <g fill="var(--wheel)" opacity="0.4">
-          <path d="M8 12.5 L30 13 C38 8 55 6.8 70 8.2 L86 10 L91 15.5 V28.5 L86 34 L70 35.8 C55 37.2 38 36 30 31 L8 31.5 Z"/>
-        </g>
-        <g stroke="var(--wheel)" stroke-width="0.5" opacity="0.8">
-          <path d="M9 17 H30"/><path d="M9 22 H30"/><path d="M9 27 H30"/>
-        </g>
-        <g fill="currentColor">
-          <rect x="0" y="11" width="11.5" height="1.4" rx="0.6"/>
-          <rect x="0" y="31.6" width="11.5" height="1.4" rx="0.6"/>
-          <rect x="1.5" y="12.4" width="5.2" height="19.2" rx="0.8"/>
-          <rect x="6.6" y="12.4" width="4.4" height="19.2" rx="0.8" opacity="0.8"/>
-          <path d="M44 12.6 C52 10.4 62 10.4 72 12.4 L81 15.8 V28.2 L72 31.6 C62 33.6 52 33.6 44 31.4 C38 30 34 26.6 31.5 24.4 V19.6 C34 17.4 38 14 44 12.6 Z"/>
-          <path d="M9 20.3 C20 19 32 18.4 44 18.4 L66 18.9 V25.1 L44 25.6 C32 25.6 20 25 9 23.7 Z"/>
-          <path d="M62 16.9 C72 16.1 82 17 90 19.3 C100 20.8 110 21.3 119.5 21.4 V22.6 C110 22.7 100 23.2 90 24.7 C82 27 72 27.9 62 27.1 Z"/>
-          <path d="M113.6 1.2 L117.6 1.2 Q119 1.4 119 3.2 V40.8 Q119 42.6 117.6 42.8 L113.6 42.8 Q112.4 42.6 112.4 40.8 V3.2 Q112.4 1.4 113.6 1.2 Z"/>
-          <rect x="108.6" y="2.4" width="2.8" height="39.2" rx="1" opacity="0.88"/>
-          <rect x="104.8" y="3.8" width="2.4" height="36.4" rx="1" opacity="0.76"/>
-        </g>
-        <g fill="var(--wheel)">
-          <rect x="103.4" y="0" width="16.4" height="1.4" rx="0.7"/>
-          <rect x="103.4" y="42.6" width="16.4" height="1.4" rx="0.7"/>
-          <path d="M74 13.8 L81 16.4 V19 L75.6 17 Z" opacity="0.85"/>
-          <path d="M74 30.2 L81 27.6 V25 L75.6 27 Z" opacity="0.85"/>
-          <rect x="78.4" y="14.6" width="2.6" height="1.5" rx="0.6"/>
-          <rect x="78.4" y="27.9" width="2.6" height="1.5" rx="0.6"/>
-          <rect x="63.4" y="20.2" width="5" height="3.6" rx="1" opacity="0.8"/>
-        </g>
-        <g fill="#000" opacity="0.14">
-          <path d="M44 22.4 L81 22.4 V28.2 L72 31.6 C62 33.6 52 33.6 44 31.4 C38 30 34 26.6 31.5 24.4 Z"/>
-        </g>
-        <g fill="#fff" opacity="0.14">
-          <path d="M44 12.6 C52 10.4 62 10.4 72 12.4 L81 15.8 V18.2 L44 18.2 C38 15 38 14 44 12.6 Z"/>
-        </g>
-        <g fill="#fff" opacity="0.38">
-          <rect x="14" y="21.4" width="46" height="1.2" rx="0.6"/>
-          <rect x="84" y="21.6" width="33" height="0.9" rx="0.45"/>
-        </g>
-        <ellipse cx="73" cy="22" rx="6.6" ry="3.1" fill="var(--wheel)" opacity="0.92"/>
-        <circle cx="72" cy="22" r="2.2" fill="#e9e9ef"/>
-        <path d="M66.2 22 C66.2 18.8 77.6 18.8 77.6 22 C77.6 25.2 66.2 25.2 66.2 22 Z" fill="none" stroke="var(--wheel)" stroke-width="1.1"/>
-        <path d="M77.6 22 H83" stroke="var(--wheel)" stroke-width="1"/>
-      </symbol>
-    </defs>
-  </svg>
-
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
