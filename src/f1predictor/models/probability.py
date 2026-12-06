@@ -69,7 +69,11 @@ class PlackettLucePredictor:
         stages: int = DEFAULT_STAGES,
         seed: int = 0,
         feature_source: RankerPredictor | None = None,
+        target: str = "finish_position",
+        refit: str = "season",
     ):
+        if refit not in ("season", "race"):
+            raise ValueError(f"refit must be 'season' or 'race', got {refit!r}")
         self.groups = tuple(groups)
         available = feature_columns(self.groups) + list(DERIVED)
         self.columns = list(available if columns is None else columns)
@@ -80,10 +84,12 @@ class PlackettLucePredictor:
         self.simulations = simulations
         self.stages = stages
         self.seed = seed
+        self.target = target
+        self.refit = refit
         self.fit_count = 0
         self.weights: np.ndarray | None = None
         self.scales: np.ndarray | None = None
-        self._fitted_season: int | None = None
+        self._fitted_key: tuple[int, int] | None = None
         self._center: pd.Series | None = None
         self._scale: pd.Series | None = None
 
@@ -100,13 +106,14 @@ class PlackettLucePredictor:
 
     def __call__(self, history: pd.DataFrame, race: pd.DataFrame) -> pd.DataFrame:
         season = int(race["season"].iloc[0])
+        key = (season, int(race["round"].iloc[0])) if self.refit == "race" else (season, 0)
         races_seen = len(history.drop_duplicates(["season", "round"]))
         if races_seen < MIN_RACES_TO_FIT:
             utility = np.zeros(len(race))
         else:
-            if self.weights is None or self._fitted_season != season:
+            if self.weights is None or self._fitted_key != key:
                 self._fit(history)
-                self._fitted_season = season
+                self._fitted_key = key
             utility = self._inputs(self._features.race_features(history, race)) @ self.weights
 
         summary = summarize_positions(
@@ -136,7 +143,7 @@ class PlackettLucePredictor:
         standardised = ((matrix.fillna(center) - center) / scale).to_numpy()
         rows = history.loc[features.index]
         race_ids = rows.groupby(["season", "round"], sort=False).ngroup().to_numpy()
-        finish = rows["finish_position"].to_numpy()
+        finish = rows[self.target].astype("float64").to_numpy()
 
         x_by_race, position_by_race = [], []
         for race_id in np.unique(race_ids):
@@ -148,8 +155,8 @@ class PlackettLucePredictor:
 
 
 def _unique_positions(finish: np.ndarray) -> np.ndarray:
-    """Finishing positions as ranks 1..n, ties broken by row order."""
-    order = np.argsort(finish, kind="stable")
+    """Finishing positions as ranks 1..n, ties broken by row order; a missing position ranks last."""
+    order = np.argsort(np.where(np.isnan(finish), np.inf, finish), kind="stable")
     ranks = np.empty(len(finish), dtype=int)
     ranks[order] = np.arange(1, len(finish) + 1)
     return ranks

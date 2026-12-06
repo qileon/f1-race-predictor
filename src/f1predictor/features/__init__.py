@@ -12,7 +12,7 @@ from collections.abc import Sequence
 import pandas as pd
 
 from f1predictor.eval.splits import history_before, pre_race_view
-from f1predictor.features import career, current, form, pace, track
+from f1predictor.features import career, current, form, pace, practice, track
 
 FEATURE_GROUPS = {
     "current": current,
@@ -20,6 +20,7 @@ FEATURE_GROUPS = {
     "track": track,
     "career": career,
     "pace": pace,
+    "practice": practice,
 }
 
 

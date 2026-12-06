@@ -116,11 +116,16 @@ def grid_rate_probabilities(
 
 
 def evaluate_probabilities(
-    table: pd.DataFrame, predictor: ProbabilityPredictor, test_seasons: Sequence[int]
+    table: pd.DataFrame, predictor: ProbabilityPredictor, test_seasons: Sequence[int], stage: str = "race"
 ) -> pd.DataFrame:
-    """One row per driver per test race: the forecasts and what actually happened."""
+    """One row per driver per test race: the forecasts and what actually happened.
+
+    With `stage="qualifying"` the forecast is made before qualifying and scored on the
+    qualifying order: the events are pole, the front three places and the top 10.
+    """
+    target = "finish_position" if stage == "race" else "qualifying_position"
     parts = []
-    for history, race, truth in iter_races(table, test_seasons):
+    for history, race, truth in iter_races(table, test_seasons, stage=stage):
         forecast = predictor(history, race)
         if not forecast.index.equals(race.index):
             raise ValueError("the predictor's index does not match the race's index")
@@ -132,13 +137,14 @@ def evaluate_probabilities(
                 "season": int(race["season"].iloc[0]),
                 "round": int(race["round"].iloc[0]),
                 "driver_id": race["driver_id"].astype(str),
-                "finish_position": truth["finish_position"],
+                target: truth[target],
             },
             index=race.index,
         )
+        outcome = truth[target].astype("float64")
         for name, rule in EVENTS.items():
             part[PROBABILITY_COLUMNS[name]] = forecast[PROBABILITY_COLUMNS[name]]
-            part[name] = rule(truth["finish_position"])
+            part[name] = rule(outcome)
         parts.append(part)
     return pd.concat(parts, ignore_index=True)
 
