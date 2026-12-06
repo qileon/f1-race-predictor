@@ -17,8 +17,9 @@ import pandas as pd
 from f1predictor.config import data_dir
 from f1predictor.data.build import load_race_table
 from f1predictor.data.jolpica import JolpicaClient
+from f1predictor.data.practice import add_practice_columns, download_practice, load_practice
 from f1predictor.data.openf1 import OpenF1Client
-from f1predictor.eval.splits import iter_races
+from f1predictor.eval.splits import iter_races, pre_qualifying_view
 from f1predictor.features import feature_columns
 from f1predictor.live import driver_codes, fetch_next_race, fetch_upcoming
 from f1predictor.models.probability import FULL_COLUMNS, PlackettLucePredictor
@@ -114,6 +115,68 @@ def predict_upcoming(table: pd.DataFrame, race: pd.DataFrame) -> pd.DataFrame:
     return pd.concat([part, forecast[PROBABILITY_FIELDS]], axis=1)
 
 
+QUALIFYING_FIELDS = ["p_win", "p_podium", "p_top10", "expected_finish", "finish_sd"]
+QUALIFYING_SEASONS = [2023, 2024, 2025, 2026]
+
+
+def qualifying_predictor():
+    from f1predictor.eval.run_qualifying import GROUPS, PUBLISHED_RIDGE, PUBLISHED_STAGES, QUALIFYING_COLUMNS
+
+    source = RankerPredictor(GROUPS, feature_columns(GROUPS))
+    return PlackettLucePredictor(
+        GROUPS, QUALIFYING_COLUMNS, ridge=PUBLISHED_RIDGE, stages=PUBLISHED_STAGES,
+        target="qualifying_position", refit="race", feature_source=source,
+    )
+
+
+def _qualifying_rows(race: pd.DataFrame, forecast: pd.DataFrame, actual) -> pd.DataFrame:
+    part = race[["season", "round", "driver_id", "constructor_id"]].copy()
+    part["fp_gap_pct"] = race["fp_gap_pct"] if "fp_gap_pct" in race.columns else float("nan")
+    part["qualifying_position"] = pd.Series(actual, index=race.index).astype("Int64")
+    return pd.concat([part, forecast[QUALIFYING_FIELDS]], axis=1)
+
+
+def predict_qualifying(table: pd.DataFrame, seasons=QUALIFYING_SEASONS) -> pd.DataFrame:
+    """Forecasts made before qualifying, with the practice of the weekend, and the real result.
+
+    `table` must already have the practice columns (`add_practice_columns`).
+    """
+    predictor = qualifying_predictor()
+    parts = []
+    for history, race, truth in iter_races(table, seasons, stage="qualifying"):
+        parts.append(_qualifying_rows(race, predictor(history, race), truth["qualifying_position"]))
+    return pd.concat(parts, ignore_index=True)
+
+
+def predict_upcoming_qualifying(table: pd.DataFrame, race: pd.DataFrame) -> pd.DataFrame:
+    """The same for a weekend that has no row in the table yet; `race` has practice columns and the real result."""
+    actual = race["qualifying_position"].to_numpy()
+    hidden = pre_qualifying_view(race)
+    return _qualifying_rows(hidden, qualifying_predictor()(table, hidden), pd.Series(actual, index=race.index))
+
+
+def qualifying_payloads(rows: pd.DataFrame) -> dict[tuple[int, int], dict]:
+    """Per (season, round), the drivers' qualifying forecast, ordered by expected position."""
+    payloads: dict[tuple[int, int], dict] = {}
+    for (season, round_), race in rows.groupby(["season", "round"], sort=True):
+        ordered = race.sort_values(["expected_finish", "p_win"], ascending=[True, False], kind="stable")
+        drivers = []
+        for row in ordered.itertuples():
+            entry = {
+                "id": str(row.driver_id),
+                "team": str(row.constructor_id),
+                "practice_gap": None if pd.isna(row.fp_gap_pct) else round(float(row.fp_gap_pct), 3),
+                "actual": None if pd.isna(row.qualifying_position) else int(row.qualifying_position),
+            }
+            entry.update({field: round(float(getattr(row, field)), 4) for field in QUALIFYING_FIELDS})
+            drivers.append(entry)
+        payload = {"drivers": drivers}
+        if race["qualifying_position"].isna().all():
+            payload["upcoming"] = True
+        payloads[(int(season), int(round_))] = payload
+    return payloads
+
+
 def predict_races(table: pd.DataFrame, seasons=TEST_SEASONS) -> pd.DataFrame:
     """Forecasts of the full model for every test race, with the grid and the result."""
     predictor = full_predictor()
@@ -182,22 +245,37 @@ def main(argv: list[str] | None = None) -> None:
     names = directory(results)
 
     rows = predict_races(table)
+    practice = load_practice()
+    quali_table = add_practice_columns(table, practice)
+    quali_rows = predict_qualifying(quali_table)
     if args.live:
         schedule = fetch_next_race()
         found = None
+        openf1 = OpenF1Client(data_dir())
+        codes = driver_codes(results)
         if schedule is not None:
-            found = fetch_upcoming(table, driver_codes(results), OpenF1Client(data_dir()), schedule, pd.Timestamp.now(tz="UTC"))
+            found = fetch_upcoming(table, codes, openf1, schedule, pd.Timestamp.now(tz="UTC"))
         if found is None:
             print("no upcoming race to add (its qualifying is not over, or the season has ended)")
         else:
             meta, race = found
             names["races"].setdefault(str(meta["season"]), []).append(calendar_entry(schedule))
             rows = pd.concat([rows, predict_upcoming(table, race)], ignore_index=True)
+            weekend = download_practice(openf1, [schedule], codes, [meta["season"]])
+            race_with_practice = add_practice_columns(race, pd.concat([practice, weekend], ignore_index=True))
+            quali_rows = pd.concat([quali_rows, predict_upcoming_qualifying(quali_table, race_with_practice)], ignore_index=True)
             print(f"added {meta['race_name']} {meta['season']} (round {meta['round']}, grid from qualifying)")
 
     out = args.site / "data"
     _write(out / "index.json", {**names, "test_seasons": TEST_SEASONS, "circuit_winners": circuit_winners(results)})
+    qualifying = qualifying_payloads(quali_rows)
     for season, races in race_payloads(rows).items():
+        for race in races:
+            forecast = qualifying.get((season, race["round"]))
+            if forecast is not None:
+                race["qualifying"] = forecast["drivers"]
+                if forecast.get("upcoming"):
+                    race["qualifying_upcoming"] = True
         _write(out / "races" / f"{season}.json", {"season": season, "races": races})
         print(f"season {season}: {len(races)} races", flush=True)
     if not args.skip_skill:

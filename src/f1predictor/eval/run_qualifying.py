@@ -46,6 +46,12 @@ HISTORY_COLUMNS = [
 PRACTICE_FEATURES = ["fp_gap_pct", "fp_team_gap_pct", "fp_gap_last"]
 CONFIGS = [(ridge, stages) for ridge in (1.0, 10.0) for stages in (1, 12)]
 
+# The settings of the forecast shown on the website: the model with practice and the
+# ridge and sharpness the tuning on 2023 and 2024 picked (see docs/qualifying-results.md).
+QUALIFYING_COLUMNS = HISTORY_COLUMNS + PRACTICE_FEATURES
+PUBLISHED_RIDGE = 10.0
+PUBLISHED_STAGES = 12
+
 UNIFORM = "Everyone equally likely"
 HISTORY = "Earlier races only"
 PRACTICE = "Earlier races + practice"

@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from f1predictor.export_site import calendar_entry, circuit_winners, directory, race_payloads
+from f1predictor.export_site import calendar_entry, circuit_winners, directory, qualifying_payloads, race_payloads
 
 
 def result_row(number, driver_id, given, family, team_id, team_name, position, grid):
@@ -126,3 +126,43 @@ def test_calendar_entry_reads_a_scheduled_race():
         "round": 23, "name": "Abu Dhabi Grand Prix", "date": "2026-12-06",
         "circuit_id": "yas_marina", "circuit": "Yas Marina Circuit", "locality": "Abu Dhabi", "country": "UAE",
     }
+
+
+def quali_rows(actual):
+    return pd.DataFrame(
+        {
+            "season": [2025, 2025],
+            "round": [3, 3],
+            "driver_id": ["a", "b"],
+            "constructor_id": ["x", "y"],
+            "fp_gap_pct": [0.0, 0.4321],
+            "qualifying_position": actual,
+            "p_win": [0.7, 0.3],
+            "p_podium": [0.9, 0.8],
+            "p_top10": [1.0, 0.99],
+            "expected_finish": [1.4, 1.9],
+            "finish_sd": [0.7, 0.8],
+        }
+    )
+
+
+def test_qualifying_payload_is_ordered_by_expected_position_with_practice_and_result():
+    payload = qualifying_payloads(quali_rows([2, 1]))
+    drivers = payload[(2025, 3)]["drivers"]
+    assert [d["id"] for d in drivers] == ["a", "b"]
+    assert drivers[0] == {
+        "id": "a", "team": "x", "practice_gap": 0.0, "actual": 2,
+        "p_win": 0.7, "p_podium": 0.9, "p_top10": 1.0, "expected_finish": 1.4, "finish_sd": 0.7,
+    }
+    assert drivers[1]["practice_gap"] == 0.432
+    assert "upcoming" not in payload[(2025, 3)]
+
+
+def test_a_qualifying_forecast_without_a_result_is_upcoming_and_a_missing_practice_gap_is_null():
+    rows = quali_rows([pd.NA, pd.NA])
+    rows["qualifying_position"] = rows["qualifying_position"].astype("Int64")
+    rows.loc[0, "fp_gap_pct"] = float("nan")
+    payload = qualifying_payloads(rows)[(2025, 3)]
+    assert payload["upcoming"] is True
+    assert payload["drivers"][0]["practice_gap"] is None
+    assert payload["drivers"][0]["actual"] is None
