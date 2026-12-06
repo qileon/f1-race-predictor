@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from f1predictor.export_site import calendar_entry, circuit_winners, directory, qualifying_payloads, race_payloads
+from f1predictor.export_site import calendar_entry, circuit_winners, directory, pace_by_race, qualifying_payloads, race_payloads
 
 
 def result_row(number, driver_id, given, family, team_id, team_name, position, grid):
@@ -166,3 +166,29 @@ def test_a_qualifying_forecast_without_a_result_is_upcoming_and_a_missing_practi
     assert payload["upcoming"] is True
     assert payload["drivers"][0]["practice_gap"] is None
     assert payload["drivers"][0]["actual"] is None
+
+
+def weekend_rows():
+    base = {"season": 2025, "race_name": "Test Grand Prix", "date": pd.Timestamp("2025-03-02")}
+    rows = []
+    for round_, times in ((1, {"a": 80.0, "b": 80.8, "c": 80.4, "d": 81.6}), (2, {"a": 81.2, "b": 80.0, "c": 80.2, "d": float("nan")})):
+        for driver, time in times.items():
+            team = {"a": "x", "b": "x", "c": "y", "d": "z"}[driver]
+            rows.append({**base, "round": round_, "driver_id": driver, "constructor_id": team, "qualifying_time": time})
+    return pd.DataFrame(rows)
+
+
+def test_pace_by_race_ranks_teams_by_their_best_qualifying_time_of_the_weekend():
+    result = pace_by_race(weekend_rows())
+    first = result[2025][0]
+    assert first["round"] == 1 and first["name"] == "Test Grand Prix" and first["date"] == "2025-03-02"
+    assert [(t["team"], t["rank"]) for t in first["teams"]] == [("x", 1), ("y", 2), ("z", 3)]
+    gaps = {t["team"]: t["gap"] for t in first["teams"]}
+    assert gaps["x"] == 0.0
+    assert gaps["y"] == pytest.approx(100 * 0.4 / 80.0, abs=1e-3)
+
+
+def test_pace_by_race_uses_the_better_driver_of_a_team_and_skips_teams_without_a_time():
+    second = pace_by_race(weekend_rows())[2025][1]
+    assert [t["team"] for t in second["teams"]] == ["x", "y"]  # team z set no time
+    assert second["teams"][0]["gap"] == 0.0  # driver b is the quickest and x's best

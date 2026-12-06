@@ -177,6 +177,34 @@ def qualifying_payloads(rows: pd.DataFrame) -> dict[tuple[int, int], dict]:
     return payloads
 
 
+def pace_by_race(rows: pd.DataFrame) -> dict[int, list[dict]]:
+    """For every race, how quick each team's car was in that weekend's qualifying.
+
+    A team's time is the best qualifying time of its drivers. The gap is in percent of the
+    pole time, and the teams are ranked from 1. A team with no time that weekend is left out.
+    `rows` needs season, round, race_name, date, constructor_id and qualifying_time.
+    """
+    result: dict[int, list[dict]] = {}
+    timed = rows.dropna(subset=["qualifying_time"])
+    for (season, round_), race in timed.groupby(["season", "round"], sort=True):
+        best = race.groupby("constructor_id")["qualifying_time"].min().sort_values()
+        pole = best.iloc[0]
+        teams = [
+            {"team": str(team), "gap": round(float((time / pole - 1) * 100), 3), "rank": rank}
+            for rank, (team, time) in enumerate(best.items(), start=1)
+        ]
+        first = race.iloc[0]
+        result.setdefault(int(season), []).append(
+            {
+                "round": int(round_),
+                "name": str(first["race_name"]),
+                "date": pd.Timestamp(first["date"]).strftime("%Y-%m-%d"),
+                "teams": teams,
+            }
+        )
+    return result
+
+
 def predict_races(table: pd.DataFrame, seasons=TEST_SEASONS) -> pd.DataFrame:
     """Forecasts of the full model for every test race, with the grid and the result."""
     predictor = full_predictor()
@@ -248,6 +276,7 @@ def main(argv: list[str] | None = None) -> None:
     practice = load_practice()
     quali_table = add_practice_columns(table, practice)
     quali_rows = predict_qualifying(quali_table)
+    pace_rows = table
     if args.live:
         schedule = fetch_next_race()
         found = None
@@ -259,6 +288,7 @@ def main(argv: list[str] | None = None) -> None:
             print("no upcoming race to add (its qualifying is not over, or the season has ended)")
         else:
             meta, race = found
+            pace_rows = pd.concat([table, race], ignore_index=True)
             names["races"].setdefault(str(meta["season"]), []).append(calendar_entry(schedule))
             rows = pd.concat([rows, predict_upcoming(table, race)], ignore_index=True)
             weekend = download_practice(openf1, [schedule], codes, [meta["season"]])
@@ -278,6 +308,7 @@ def main(argv: list[str] | None = None) -> None:
                     race["qualifying_upcoming"] = True
         _write(out / "races" / f"{season}.json", {"season": season, "races": races})
         print(f"season {season}: {len(races)} races", flush=True)
+    _write(out / "pace-by-race.json", pace_by_race(pace_rows))
     if not args.skip_skill:
         _write(out / "pace.json", skill_payload(table, args.samples, args.chains))
     print(f"written to {out}")
