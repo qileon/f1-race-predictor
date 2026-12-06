@@ -165,7 +165,7 @@ def format_report(run: dict, weekends_with_practice: int) -> str:
         f"- Practice data exists for {weekends_with_practice} race weekends from 2023 on; earlier weekends have none and the "
         "practice features are missing there.",
         "- Practice laps depend on fuel, tyres and the programme of each team, and a driver's best lap is not corrected for them.",
-        "- About 47 races is a short test, so small differences are noise.",
+        f"- {races} races is a short test, so small differences are noise; the interval above shows how much.",
         "- The forecast is made after the last practice session; nothing from qualifying itself is used.",
     ]
     return "\n".join(parts) + "\n"
