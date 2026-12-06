@@ -57,3 +57,9 @@ def test_load_race_table_default_path_uses_data_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("F1_DATA_DIR", str(tmp_path))
     built = build(2024, 2024, FakeClient(), tmp_path / "race_table.parquet")
     pd.testing.assert_frame_equal(load_race_table(), built)
+
+
+def test_build_can_refresh_only_chosen_seasons(tmp_path):
+    client = FakeClient()
+    build(2023, 2024, client, tmp_path / "t.parquet", refresh_seasons={2024})
+    assert {(season, refresh) for season, _, refresh in client.calls} == {(2023, False), (2024, True)}

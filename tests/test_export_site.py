@@ -1,7 +1,15 @@
 import pandas as pd
 import pytest
 
-from f1predictor.export_site import calendar_entry, circuit_winners, directory, pace_by_race, qualifying_payloads, race_payloads
+from f1predictor.export_site import (
+    calendar_entry,
+    circuit_winners,
+    directory,
+    fill_qualifying_times,
+    pace_by_race,
+    qualifying_payloads,
+    race_payloads,
+)
 
 
 def result_row(number, driver_id, given, family, team_id, team_name, position, grid):
@@ -192,3 +200,48 @@ def test_pace_by_race_uses_the_better_driver_of_a_team_and_skips_teams_without_a
     second = pace_by_race(weekend_rows())[2025][1]
     assert [t["team"] for t in second["teams"]] == ["x", "y"]  # team z set no time
     assert second["teams"][0]["gap"] == 0.0  # driver b is the quickest and x's best
+
+
+class FakeQualifyingSource:
+    def sessions(self, year, refresh=False):
+        return [
+            {"session_key": 1, "meeting_key": 5, "session_name": "Qualifying", "date_start": "2025-03-01T15:00:00+00:00"},
+            {"session_key": 2, "meeting_key": 5, "session_name": "Race", "date_start": "2025-03-02T15:00:00+00:00"},
+        ]
+
+    def drivers(self, key, refresh=False):
+        return [{"driver_number": 1, "name_acronym": "AAA"}, {"driver_number": 2, "name_acronym": "BBB"}]
+
+    def session_result(self, key, refresh=False):
+        return [
+            {"driver_number": 1, "position": 1, "duration": [80.0, 79.5, 79.0]},
+            {"driver_number": 2, "position": 2, "duration": [81.0, 80.0, None]},
+        ]
+
+
+def test_missing_qualifying_times_of_a_race_are_filled_from_openf1():
+    table = pd.DataFrame(
+        {
+            "season": [2025, 2025, 2025, 2025],
+            "round": [1, 1, 2, 2],
+            "driver_id": ["a", "b", "a", "b"],
+            "qualifying_time": [78.0, 78.5, float("nan"), float("nan")],
+        }
+    )
+    results = [
+        {"season": "2025", "round": "1", "date": "2025-03-02", "Results": []},
+        {"season": "2025", "round": "2", "date": "2025-03-02", "Results": []},
+    ]
+    filled = fill_qualifying_times(table, results, {"AAA": "a", "BBB": "b"}, FakeQualifyingSource())
+    assert filled["qualifying_time"].tolist() == [78.0, 78.5, 79.0, 80.0]
+    assert table["qualifying_time"].isna().sum() == 2  # the input is not changed
+
+
+def test_nothing_is_fetched_when_every_race_has_times():
+    table = pd.DataFrame({"season": [2025], "round": [1], "driver_id": ["a"], "qualifying_time": [78.0]})
+
+    class Fail:
+        def sessions(self, *args, **kwargs):
+            raise AssertionError("should not be called")
+
+    assert fill_qualifying_times(table, [], {}, Fail()).equals(table)

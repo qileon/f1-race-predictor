@@ -18,10 +18,13 @@ SESSION_NAMES = {"Practice 1": "FP1", "Practice 2": "FP2", "Practice 3": "FP3"}
 LONG_COLUMNS = ["season", "round", "driver_id", "session", "best_time"]
 
 
-def weekend_sessions(sessions: list[dict], races: list[dict]) -> dict[tuple[int, int], dict[str, int]]:
-    """For every race of `races` (raw Jolpica list) the OpenF1 keys of its practice sessions.
+def weekend_sessions(
+    sessions: list[dict], races: list[dict], names: dict[str, str] = SESSION_NAMES
+) -> dict[tuple[int, int], dict[str, int]]:
+    """For every race of `races` (raw Jolpica list) the OpenF1 keys of its sessions named in `names`.
 
-    A weekend is matched by the date of the race session; a race with no match is left out.
+    By default these are the practice sessions. A weekend is matched by the date of the race
+    session; a race with no match is left out.
     """
     meeting_of_date = {s["date_start"][:10]: s["meeting_key"] for s in sessions if s["session_name"] == "Race"}
     result: dict[tuple[int, int], dict[str, int]] = {}
@@ -30,30 +33,48 @@ def weekend_sessions(sessions: list[dict], races: list[dict]) -> dict[tuple[int,
         if meeting is None:
             continue
         result[(int(race["season"]), int(race["round"]))] = {
-            SESSION_NAMES[s["session_name"]]: s["session_key"]
+            names[s["session_name"]]: s["session_key"]
             for s in sessions
-            if s["meeting_key"] == meeting and s["session_name"] in SESSION_NAMES
+            if s["meeting_key"] == meeting and s["session_name"] in names
         }
     return result
 
 
-def download_practice(openf1, races: list[dict], codes: dict[str, str], seasons) -> pd.DataFrame:
+def _recent(race: dict, today: pd.Timestamp | None, days: int) -> bool:
+    """Whether the race is within `days` of today, or still to come: its sessions may have changed."""
+    if today is None:
+        return False
+    return (today - pd.Timestamp(race["date"])).days <= days
+
+
+def download_practice(
+    openf1,
+    races: list[dict],
+    codes: dict[str, str],
+    seasons,
+    today: pd.Timestamp | None = None,
+    refresh_days: int = 10,
+) -> pd.DataFrame:
     """One row per driver, practice session and weekend: the best lap in seconds.
 
     Drivers that are not in the race table (reserves and rookies who only drive on Friday)
-    and drivers without a time are left out.
+    and drivers without a time are left out. With `today`, the weekends of the last
+    `refresh_days` days and those still to come are downloaded again, since a session
+    cached while it was running is incomplete.
     """
     records = []
     for season in seasons:
         season_races = [r for r in races if int(r["season"]) == season]
-        weekends = weekend_sessions(openf1.sessions(season), season_races)
+        dates = {int(r["round"]): r for r in season_races}
+        weekends = weekend_sessions(openf1.sessions(season, refresh=today is not None), season_races)
         for (year, round_), keys in sorted(weekends.items()):
             if not keys:
                 continue
+            again = _recent(dates[round_], today, refresh_days)
             first = next(iter(keys.values()))
             acronyms = {d["driver_number"]: d["name_acronym"] for d in openf1.drivers(first)}
             for name, key in keys.items():
-                for row in openf1.session_result(key):
+                for row in openf1.session_result(key, refresh=again):
                     driver_id = codes.get(acronyms.get(row["driver_number"]))
                     time = best_session_time(row.get("duration"))
                     if driver_id is None or time is None:
@@ -62,6 +83,28 @@ def download_practice(openf1, races: list[dict], codes: dict[str, str], seasons)
                         {"season": year, "round": round_, "driver_id": driver_id, "session": name, "best_time": time}
                     )
     return pd.DataFrame(records, columns=LONG_COLUMNS)
+
+
+def qualifying_times(openf1, races: list[dict], codes: dict[str, str], seasons) -> pd.DataFrame:
+    """The best qualifying time of every known driver of the given races, from OpenF1.
+
+    Used where the race results source has no qualifying times (it can lag behind for the
+    latest race). Rows: season, round, driver_id, best_time in seconds.
+    """
+    records = []
+    for season in seasons:
+        season_races = [r for r in races if int(r["season"]) == season]
+        weekends = weekend_sessions(openf1.sessions(season), season_races, {"Qualifying": "Q"})
+        for (year, round_), keys in sorted(weekends.items()):
+            if "Q" not in keys:
+                continue
+            acronyms = {d["driver_number"]: d["name_acronym"] for d in openf1.drivers(keys["Q"])}
+            for row in openf1.session_result(keys["Q"], refresh=True):
+                driver_id = codes.get(acronyms.get(row["driver_number"]))
+                time = best_session_time(row.get("duration"))
+                if driver_id is not None and time is not None:
+                    records.append({"season": year, "round": round_, "driver_id": driver_id, "best_time": time})
+    return pd.DataFrame(records, columns=["season", "round", "driver_id", "best_time"])
 
 
 def add_practice_columns(table: pd.DataFrame, practice: pd.DataFrame) -> pd.DataFrame:
@@ -124,7 +167,7 @@ def main(argv: list[str] | None = None) -> None:
     jolpica = JolpicaClient(data_dir())
     races = [race for season in seasons for race in jolpica.races(season, "results")]
     codes = driver_codes([race for season in range(2014, args.last + 1) for race in jolpica.races(season, "results")])
-    table = download_practice(OpenF1Client(data_dir()), races, codes, seasons)
+    table = download_practice(OpenF1Client(data_dir()), races, codes, seasons, today=pd.Timestamp.now())
     out = data_dir() / PRACTICE_FILENAME
     table.to_parquet(out, index=False)
     per_season = table.groupby("season").agg(weekends=("round", "nunique"), rows=("driver_id", "size"))

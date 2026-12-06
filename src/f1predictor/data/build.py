@@ -33,13 +33,19 @@ def build(
     client: JolpicaClient,
     out: Path,
     refresh: bool = False,
+    refresh_seasons: set[int] | None = None,
 ) -> pd.DataFrame:
-    """Download (or read from cache) seasons first..last, validate and save the table."""
+    """Download (or read from cache) seasons first..last, validate and save the table.
+
+    `refresh` downloads every season again; `refresh_seasons` only the given ones, which is
+    what a season in progress needs (new races and late qualifying times).
+    """
     tables = []
     for season in range(first, last + 1):
         try:
-            results = client.races(season, "results", refresh=refresh)
-            qualifying = client.races(season, "qualifying", refresh=refresh)
+            again = refresh or season in (refresh_seasons or set())
+            results = client.races(season, "results", refresh=again)
+            qualifying = client.races(season, "qualifying", refresh=again)
             tables.append(build_race_table(results, qualifying))
             print(f"season {season}: {len(tables[-1])} rows", file=sys.stderr, flush=True)
         except Exception as error:
@@ -71,10 +77,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--first", type=int, default=FIRST_SEASON)
     parser.add_argument("--last", type=int, default=datetime.date.today().year)
     parser.add_argument("--refresh", action="store_true", help="re-download cached seasons")
+    parser.add_argument("--refresh-last", action="store_true", help="re-download only the last season")
     args = parser.parse_args(argv)
 
     out = default_table_path()
-    table = build(args.first, args.last, JolpicaClient(data_dir()), out, refresh=args.refresh)
+    table = build(
+        args.first, args.last, JolpicaClient(data_dir()), out, refresh=args.refresh,
+        refresh_seasons={args.last} if args.refresh_last else None,
+    )
 
     per_season = table.groupby("season").agg(rows=("driver_id", "size"), rounds=("round", "nunique"))
     print(per_season.to_string())

@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from f1predictor.data.practice import (
+    qualifying_times,
     PRACTICE_COLUMNS,
     add_practice_columns,
     download_practice,
@@ -126,3 +127,32 @@ def test_a_weekend_without_practice_data_has_missing_values():
     result = add_practice_columns(race_table(), practice_rows()).set_index(["round", "driver_id"])
     assert pd.isna(result.loc[(2, "a"), "fp_gap_pct"])
     assert result.loc[(2, "a"), "fp_sessions"] == 0
+
+
+def test_qualifying_times_gives_the_best_of_q1_to_q3_for_known_drivers():
+    fake = FakeOpenF1()
+    sessions = SESSIONS + [{"session_key": 7, "meeting_key": 10, "session_name": "Qualifying", "date_start": "2024-03-02T16:00:00+00:00"}]
+    fake.sessions = lambda year, refresh=False: sessions
+    fake.results[7] = [
+        {"driver_number": 1, "position": 1, "duration": [90.5, 89.9, 89.4]},
+        {"driver_number": 16, "position": 2, "duration": [91.0, 90.0, None]},
+        {"driver_number": 99, "position": 3, "duration": [95.0, None, None]},
+    ]
+    table = qualifying_times(fake, RACES, {"VER": "max_verstappen", "LEC": "leclerc"}, [2024])
+    assert list(table.columns) == ["season", "round", "driver_id", "best_time"]
+    assert table.set_index("driver_id")["best_time"].to_dict() == {"max_verstappen": 89.4, "leclerc": 90.0}
+    assert set(table["round"]) == {1}
+
+
+def test_recent_weekends_are_downloaded_again_and_old_ones_come_from_the_cache():
+    fake = FakeOpenF1()
+    asked = []
+    original = fake.session_result
+    fake.session_result = lambda key, refresh=False: (asked.append((key, refresh)), original(key))[1]
+    codes = {"VER": "max_verstappen", "LEC": "leclerc"}
+    download_practice(fake, RACES, codes, [2024], today=pd.Timestamp("2024-03-05"), refresh_days=10)
+    # round 1 (race on 3 March) is recent, round 2 (10 March) has not happened yet and is refreshed too
+    assert all(refresh for _, refresh in asked)
+    asked.clear()
+    download_practice(fake, RACES, codes, [2024], today=pd.Timestamp("2024-06-01"), refresh_days=10)
+    assert not any(refresh for _, refresh in asked)

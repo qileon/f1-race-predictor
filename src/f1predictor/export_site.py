@@ -17,7 +17,13 @@ import pandas as pd
 from f1predictor.config import data_dir
 from f1predictor.data.build import load_race_table
 from f1predictor.data.jolpica import JolpicaClient
-from f1predictor.data.practice import add_practice_columns, download_practice, load_practice
+from f1predictor.data.practice import (
+    FIRST_PRACTICE_SEASON,
+    add_practice_columns,
+    download_practice,
+    load_practice,
+    qualifying_times,
+)
 from f1predictor.data.openf1 import OpenF1Client
 from f1predictor.eval.splits import iter_races, pre_qualifying_view
 from f1predictor.features import feature_columns
@@ -177,6 +183,25 @@ def qualifying_payloads(rows: pd.DataFrame) -> dict[tuple[int, int], dict]:
     return payloads
 
 
+def fill_qualifying_times(table: pd.DataFrame, results: list[dict], codes: dict[str, str], openf1) -> pd.DataFrame:
+    """Qualifying times of races (2023 on) where the results source has none, from OpenF1.
+
+    The source of the race table can lag behind for the latest race, and a race without
+    times would be missing from the pace of the cars. The input table is not changed.
+    """
+    empty = table.groupby(["season", "round"])["qualifying_time"].apply(lambda times: bool(times.isna().all()))
+    keys = {key for key, is_empty in empty.items() if is_empty and key[0] >= FIRST_PRACTICE_SEASON}
+    if not keys:
+        return table
+    races = [r for r in results if (int(r["season"]), int(r["round"])) in keys]
+    fill = qualifying_times(openf1, races, codes, sorted({key[0] for key in keys}))
+    merged = table.merge(
+        fill.rename(columns={"best_time": "_openf1"}), on=["season", "round", "driver_id"], how="left"
+    )
+    merged["qualifying_time"] = merged["qualifying_time"].fillna(merged["_openf1"])
+    return merged.drop(columns="_openf1")
+
+
 def pace_by_race(rows: pd.DataFrame) -> dict[int, list[dict]]:
     """For every race, how quick each team's car was in that weekend's qualifying.
 
@@ -269,7 +294,10 @@ def main(argv: list[str] | None = None) -> None:
 
     table = load_race_table()
     client = JolpicaClient(data_dir())
+    openf1 = OpenF1Client(data_dir())
     results = [race for season in sorted(table["season"].unique()) for race in client.races(int(season), "results")]
+    codes = driver_codes(results)
+    table = fill_qualifying_times(table, results, codes, openf1)
     names = directory(results)
 
     rows = predict_races(table)
@@ -280,8 +308,6 @@ def main(argv: list[str] | None = None) -> None:
     if args.live:
         schedule = fetch_next_race()
         found = None
-        openf1 = OpenF1Client(data_dir())
-        codes = driver_codes(results)
         if schedule is not None:
             found = fetch_upcoming(table, codes, openf1, schedule, pd.Timestamp.now(tz="UTC"))
         if found is None:
