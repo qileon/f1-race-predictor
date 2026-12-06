@@ -1,0 +1,66 @@
+name: Update data
+
+# Brings the forecasts and the data files of the website up to date during a race
+# weekend and the day after it. Sessions that already finished come from the cache, so a
+# run with nothing new is short. On Monday the car and driver pace model is refitted too.
+on:
+  schedule:
+    # Every three hours from Friday to Monday (UTC)
+    - cron: "15 */3 * * 5,6,0,1"
+  workflow_dispatch:
+    inputs:
+      skill:
+        description: "Also refit the car and driver pace model"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -e .
+
+      - name: Restore the download cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/f1-race-predictor
+          key: f1-data-${{ github.run_id }}
+          restore-keys: f1-data-
+
+      - name: Update the data
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.skill }}" = "true" ]; then
+            python -m f1predictor.update --skill
+          elif [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%u)" = "1" ] && [ "$(date -u +%H)" -lt 3 ]; then
+            python -m f1predictor.update --skill
+          else
+            python -m f1predictor.update
+          fi
+
+      - name: Commit the new data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data
+          if git diff --cached --quiet; then
+            echo "Nothing new."
+          else
+            git commit -m "Update site data"
+            git push
+          fi

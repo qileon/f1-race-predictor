@@ -60,7 +60,7 @@ select option { color: #15151e; background: #fff; }
 .status-line { margin: 0; color: var(--muted); }
 .lead { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: center; padding: 24px 28px; background: var(--panel); border-radius: 12px; border-left: 6px solid var(--accent); margin-bottom: 28px; }
 .lead p { margin: 0; font-family: var(--display); font-weight: 700; font-size: 34px; line-height: 1.1; text-transform: uppercase; max-width: 20em; }
-.lead small { display: block; margin-top: 10px; font-family: var(--font); font-weight: 500; font-size: 14px; color: var(--muted); text-transform: none; }
+.lead small { display: block; margin-top: 20px; font-family: var(--font); font-weight: 500; font-size: 14px; color: var(--muted); text-transform: none; }
 .lead-car { width: 250px; height: auto; display: block; }
 mark.team { background: none; color: inherit; border-bottom: 4px solid var(--team); }
 
@@ -188,3 +188,40 @@ svg.chart .grid-line { stroke: var(--grid-line); stroke-width: 1; }
 .dd-list li { padding: 8px 12px; border-radius: 8px; cursor: pointer; font-weight: 500; border-left: 3px solid transparent; }
 .dd-list li:hover, .dd-list li:focus { background: var(--soft); outline: none; }
 .dd-list li[aria-selected] { font-weight: 700; border-left-color: var(--accent); }
+
+/* Pace page */
+.row.ranked { grid-template-columns: 22px 150px minmax(0, 1fr) 70px; }
+.rank-no { font-family: var(--display); font-weight: 700; font-size: 18px; color: var(--muted); text-align: right; }
+.axis-hint { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 0 70px 8px 160px; }
+.row .value { font-weight: 600; white-space: nowrap; }
+.card .note { margin-top: 16px; }
+
+.rank-chart circle { cursor: pointer; }
+.rank-chart .rank-label { font-size: 12px; font-weight: 600; }
+.rank-chart .rank-now { fill: var(--soft); }
+
+.pace-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+@media (max-width: 1000px) { .pace-grid { grid-template-columns: 1fr; } }
+table.rank-grid { border-collapse: separate; border-spacing: 2px; font-size: 12px; }
+table.rank-grid th { font-weight: 600; color: var(--muted); text-align: center; padding: 0; }
+table.rank-grid th a { display: block; padding: 3px 0; text-decoration: none; }
+table.rank-grid th[scope="row"] { text-align: left; white-space: nowrap; padding-right: 10px; color: var(--text); font-size: 13px; }
+table.rank-grid th[scope="row"] .team-bar { display: inline-block; width: 4px; height: 12px; margin-right: 8px; vertical-align: -1px; }
+table.rank-grid td { min-width: 22px; height: 24px; text-align: center; border-radius: 4px; font-weight: 700; font-variant-numeric: tabular-nums; }
+table.rank-grid th.on a { color: var(--text); border-bottom: 2px solid var(--accent); }
+table.rank-grid td.on { outline: 2px solid var(--accent); }
+table.rank-grid { border-spacing: 1px; }
+table.rank-grid td { min-width: 19px; font-size: 11px; }
+table.rank-grid th { font-size: 11px; }
+
+.pace-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pace-grid.single { grid-template-columns: minmax(0, 560px); }
+.pace-grid .wide { grid-column: 1 / -1; }
+.pace-grid.single .wide { width: min(100%, 1040px); }
+table.rank-grid { width: 100%; border-spacing: 2px; table-layout: fixed; }
+table.rank-grid td { min-width: 0; height: 28px; font-size: 12px; color: #fff; }
+table.rank-grid th[scope="row"] { width: 128px; }
+table.rank-grid th { font-size: 12px; }
+.table-wrap { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+@media (max-width: 1000px) { .pace-grid, .pace-grid.single { grid-template-columns: 1fr; } table.rank-grid { min-width: 680px; } }
+table.rank-grid thead th:first-child { width: 128px; }

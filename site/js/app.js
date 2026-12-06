@@ -28,6 +28,9 @@
   const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const seriesColors = () => [cssVar('--s1'), cssVar('--s2'), cssVar('--s3')];
 
+  // A qualifying lap takes about 90 seconds, so one percent of a lap is about 0.9 seconds.
+  const SECONDS_PER_PERCENT = 0.9;
+
   const view = document.getElementById('view');
   const cache = {};
   let index = null;
@@ -84,7 +87,8 @@
     list.hidden = false;
     dd.querySelector('.dd-btn').setAttribute('aria-expanded', 'true');
     const selected = list.querySelector('[aria-selected]') || list.firstElementChild;
-    if (selected) { list.scrollTop = Math.max(0, selected.offsetTop - list.clientHeight / 2); selected.focus({ preventScroll: true }); }
+    list.scrollTop = 0;
+    if (selected) selected.focus({ preventScroll: true });
   }
 
   document.addEventListener('click', (e) => {
@@ -345,63 +349,118 @@
   }
 
   /* ---------- car pace page ---------- */
-  async function renderPace(season) {
-    paceData = paceData || (await getJson('data/pace.json'));
-    const seasons = Object.keys(paceData.car).map(Number).sort((a, b) => a - b);
-    if (!seasons.includes(season)) season = seasons[seasons.length - 1];
-    const cars = paceData.car[season];
-    const maxCar = Math.max(...cars.map((c) => c.high)) * 1.05;
-    const carRows = cars.map((c) => `<div class="row"><div class="label">${carIcon(c.team)}<span>${esc(team(c.team).name)}</span></div>
-      <div class="track"><div class="fill" style="width:${(c.gap / maxCar) * 100}%;background:${team(c.team).color}"></div>
-      <div class="whisker" style="left:${(c.low / maxCar) * 100}%;width:${((c.high - c.low) / maxCar) * 100}%" title="90% interval ${c.low.toFixed(2)} to ${c.high.toFixed(2)}"></div></div>
-      <div class="value">${c.gap.toFixed(2)}%</div></div>`).join('');
-
-    const drivers = paceData.driver[season] || [];
-    const span = Math.max(...drivers.map((d) => Math.max(Math.abs(d.low), Math.abs(d.high)))) * 1.05 || 1;
-    const pos = (v) => 50 + (v / span) * 50;
-    const driverRows = drivers.map((d) => {
-      const left = Math.min(50, pos(d.advantage)), width = Math.abs(pos(d.advantage) - 50);
-      return `<div class="row"><div class="label"><span>${esc(driver(d.driver).short)}</span></div>
-      <div class="track"><div class="fill" style="left:${left}%;width:${width}%;background:${d.advantage >= 0 ? 'var(--win)' : 'var(--muted)'};border-radius:3px"></div>
-      <div class="zero-line" style="left:50%"></div>
-      <div class="whisker" style="left:${pos(d.low)}%;width:${pos(d.high) - pos(d.low)}%" title="90% interval ${d.low.toFixed(2)} to ${d.high.toFixed(2)}"></div></div>
-      <div class="value">${d.advantage >= 0 ? '+' : ''}${d.advantage.toFixed(2)}%</div></div>`;
+  /* Rank of every team's car in qualifying at every race: a grid, 1 = quickest. */
+  function rankTable(races, season, selected) {
+    const ids = [...new Set(races.flatMap((r) => r.teams.map((t) => t.team)))];
+    const ranksOf = (id) => races.map((r) => { const t = r.teams.find((q) => q.team === id); return t ? t.rank : null; });
+    const mean = (xs) => { const v = xs.filter((x) => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 99; };
+    const ordered = ids.map((id) => ({ id, ranks: ranksOf(id) })).sort((x, y) => mean(x.ranks) - mean(y.ranks));
+    const rows = Math.max(...races.map((r) => r.teams.length));
+    const head = races.map((r) => `<th class="${r.round === selected ? 'on' : ''}"><a href="#/pace/${season}/${r.round}" title="${esc(r.name)}, ${esc(formatDate(r.date))}">${r.round}</a></th>`).join('');
+    const body = ordered.map((row) => {
+      const cells = row.ranks.map((rank, i) => {
+        if (rank === null) return '<td></td>';
+        const hue = Math.round(135 * (1 - (rank - 1) / Math.max(rows - 1, 1)));
+        const light = document.documentElement.dataset.theme === 'light';
+        const r = races[i];
+        return `<td class="${r.round === selected ? 'on' : ''}" style="background:hsl(${hue} 68% ${light ? 56 : 36}%);color:${light && hue > 40 && hue < 110 ? '#14141a' : '#fff'}" title="${esc(team(row.id).name)}, ${esc(r.name.replace(' Grand Prix', ''))}: P${rank}">${rank}</td>`;
+      }).join('');
+      return `<tr><th scope="row"><span class="team-bar" style="background:${team(row.id).color}"></span>${esc(team(row.id).name)}</th>${cells}</tr>`;
     }).join('');
-
-    view.innerHTML = `
-      <section class="hero"><div><div class="controls">${select('season', seasons.map((s) => ({ value: s, label: s + ' season' })), season, 'Season')}</div>
-        <h1>Fastest cars</h1>
-        <div class="hero-meta"><span>Which team has the quickest car, and which drivers are quicker than their car. Based on every qualifying session from 2014 to 2026.</span></div></div></section>
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
-        <section class="card"><h2>How far each car is from the best</h2><p class="sub">The gap to the quickest car in one lap, in percent (1% is about 0.9 seconds). The thin line shows how sure we are.</p><div class="rows">${carRows}</div></section>
-        <section class="card"><h2>Drivers against their own car</h2><p class="sub">How much quicker a driver is than an average driver in the same car. To the right means quicker. The thin line shows how sure we are.</p><div class="rows">${driverRows}</div></section>
-      </div>`;
-    document.getElementById('season').addEventListener('change', (e) => { location.hash = `#/pace/${e.target.value}`; });
+    return `<div class="table-wrap"><table class="rank-grid"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
-  /* ---------- car versus driver ---------- */
+  async function renderPace(season, roundValue) {
+    paceData = paceData || (await getJson('data/pace.json'));
+    const byRace = await getJson('data/pace-by-race.json');
+    const seasons = Object.keys(paceData.car).map(Number).sort((a, b) => a - b);
+    if (!seasons.includes(season)) season = seasons[seasons.length - 1];
+    const races = byRace[season] || [];
+    const round = roundValue && races.some((r) => r.round === Number(roundValue)) ? Number(roundValue) : null;
+    const raceDay = round === null ? null : races.find((r) => r.round === round);
+    const shortDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+    let carRows, carHeading, carSub;
+    if (raceDay) {
+      const maxGap = Math.max(...raceDay.teams.map((t) => t.gap)) || 1;
+      carHeading = `Cars at the ${esc(raceDay.name.replace(' Grand Prix', ''))} Grand Prix`;
+      carSub = `${esc(formatDate(raceDay.date))}. How many seconds slower than the quickest car in qualifying that weekend. Short bar is good.`;
+      carRows = raceDay.teams.map((t) => {
+        const gap = t.gap * SECONDS_PER_PERCENT;
+        return `<div class="row ranked" title="${esc(team(t.team).name)}: ${gap.toFixed(2)} s behind the quickest car">
+          <span class="rank-no">${t.rank}</span>
+          <div class="label">${carIcon(t.team)}<span>${esc(team(t.team).name)}</span></div>
+          <div class="track"><div class="fill" style="width:${Math.max((t.gap / maxGap) * 100, 1)}%;background:${team(t.team).color}"></div></div>
+          <div class="value">${gap < 0.005 ? 'Quickest' : '+' + gap.toFixed(2) + ' s'}</div></div>`;
+      }).join('');
+    } else {
+      const cars = paceData.car[season];
+      const maxCar = Math.max(...cars.map((c) => c.gap)) || 1;
+      carHeading = 'Cars, whole season';
+      carSub = 'How many seconds slower than the best car over one qualifying lap, over the whole season. Short bar is good.';
+      carRows = cars.map((c, i) => {
+        const gap = c.gap * SECONDS_PER_PERCENT;
+        const range = `${(c.low * SECONDS_PER_PERCENT).toFixed(2)} to ${(c.high * SECONDS_PER_PERCENT).toFixed(2)} s`;
+        return `<div class="row ranked" title="Best estimate ${gap.toFixed(2)} s, probably between ${range}">
+          <span class="rank-no">${i + 1}</span>
+          <div class="label">${carIcon(c.team)}<span>${esc(team(c.team).name)}</span></div>
+          <div class="track"><div class="fill" style="width:${Math.max((c.gap / maxCar) * 100, 1)}%;background:${team(c.team).color}"></div></div>
+          <div class="value">${gap < 0.015 ? 'Best' : '+' + gap.toFixed(2) + ' s'}</div></div>`;
+      }).join('');
+    }
+
+    const drivers = raceDay ? [] : paceData.driver[season] || [];
+    const span = Math.max(1e-9, ...drivers.map((d) => Math.abs(d.advantage))) * 1.1;
+    const driverRows = drivers.map((d) => {
+      const seconds = d.advantage * SECONDS_PER_PERCENT;
+      const width = (Math.abs(d.advantage) / span) * 50;
+      const range = `${(d.low * SECONDS_PER_PERCENT).toFixed(2)} to ${(d.high * SECONDS_PER_PERCENT).toFixed(2)} s`;
+      const leftPct = d.advantage >= 0 ? 50 : 50 - width;
+      return `<div class="row" title="Best estimate ${seconds.toFixed(2)} s, probably between ${range}">
+        <div class="label"><span>${esc(driver(d.driver).short)}</span></div>
+        <div class="track"><div class="fill" style="left:${leftPct}%;width:${width}%;background:${d.advantage >= 0 ? 'var(--text)' : 'var(--accent)'}"></div><div class="zero-line" style="left:50%"></div></div>
+        <div class="value">${seconds >= 0 ? '+' : '−'}${Math.abs(seconds).toFixed(2)} s</div></div>`;
+    }).join('');
+
+    const roundOptions = [{ value: 'season', label: 'Whole season' }, ...races.map((r) => ({ value: r.round, label: `R${r.round} ${r.name.replace(' Grand Prix', '')} · ${shortDate(r.date)}` }))];
+    view.innerHTML = `
+      <section class="hero"><div><div class="controls">${select('season', seasons.map((s) => ({ value: s, label: s + ' season' })), season, 'Season')}${races.length ? select('round', roundOptions, round === null ? 'season' : round, 'Race') : ''}</div>
+        <h1>Fastest cars</h1>
+        <div class="hero-meta"><span>Which team has the quickest car, race by race and over the season. Based on qualifying.</span></div></div></section>
+      <div class="grid pace-grid${drivers.length ? '' : ' single'}">
+        ${races.length ? `<section class="card wide"><h2>Rank, race by race</h2><p class="sub">Where each car ranked in qualifying at every race. Green is quick, red is slow. Click a race number to open that race.</p>${rankTable(races, season, round)}</section>` : ''}
+        <section class="card"><h2>${carHeading}</h2><p class="sub">${carSub}</p><div class="rows">${carRows}</div>
+          ${raceDay ? '' : '<p class="note">These are estimates, off by a few tenths of a second. Hover a row to see the likely range.</p>'}</section>
+        ${drivers.length ? `<section class="card"><h2>Drivers against their own car</h2><p class="sub">How many seconds quicker or slower than an average driver in the same car, over one lap, over the whole season.</p>
+          <div class="axis-hint"><span>Slower than the car</span><span>Quicker than the car</span></div><div class="rows">${driverRows}</div></section>` : ''}
+      </div>`;
+    document.getElementById('season').addEventListener('change', (e) => { location.hash = `#/pace/${e.target.value}`; });
+    const roundPicker = document.getElementById('round');
+    if (roundPicker) roundPicker.addEventListener('change', (e) => { location.hash = e.target.value === 'season' ? `#/pace/${season}` : `#/pace/${season}/${e.target.value}`; });
+  }
+
   async function renderSpread() {
     paceData = paceData || (await getJson('data/pace.json'));
     const rows = paceData.spread;
     const chart = lineChart({
       labels: rows.map((r) => String(r.season)),
       series: [
-        { name: 'Cars (spread between teams)', color: seriesColors()[0], values: rows.map((r) => r.car) },
-        { name: 'Drivers (spread between drivers)', color: seriesColors()[1], values: rows.map((r) => r.driver) }
+        { name: 'Cars (spread between teams)', color: seriesColors()[0], values: rows.map((r) => r.car * SECONDS_PER_PERCENT) },
+        { name: 'Drivers (spread between drivers)', color: seriesColors()[1], values: rows.map((r) => r.driver * SECONDS_PER_PERCENT) }
       ],
-      yMax: Math.ceil(Math.max(...rows.map((r) => r.car)) * 10) / 10 + 0.1,
-      ticks: [0, 0.5, 1, 1.5], fmt: (v) => v.toFixed(1) + '%', aria: 'Spread of the cars and of the drivers per season'
+      yMax: 1.4,
+      ticks: [0, 0.4, 0.8, 1.2], fmt: (v) => v.toFixed(1) + ' s', aria: 'How far apart the cars and the drivers are, in seconds per lap, per season'
     });
     const first = rows[0], low = rows.reduce((a, b) => (b.car / b.driver < a.car / a.driver ? b : a));
-    const table = rows.map((r) => `<tr><td>${r.season}</td><td>${r.car.toFixed(2)}</td><td>${r.driver.toFixed(2)}</td><td>${(r.car / r.driver).toFixed(1)}×</td></tr>`).join('');
+    const table = rows.map((r) => `<tr><td>${r.season}</td><td>${(r.car * SECONDS_PER_PERCENT).toFixed(2)} s</td><td>${(r.driver * SECONDS_PER_PERCENT).toFixed(2)} s</td><td>${(r.car / r.driver).toFixed(1)}×</td></tr>`).join('');
     view.innerHTML = `
       <section class="hero"><div><h1>Car or driver?</h1>
         <div class="hero-meta"><span>How much of the qualifying pace comes from the car and how much from the driver</span></div></div></section>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
-        <section class="card"><h2>How big the differences are</h2><p class="sub">How much cars and drivers differ in speed, in percent of a lap. A higher line means bigger differences.</p>${chart}</section>
+        <section class="card"><h2>How big the differences are</h2><p class="sub">Typical difference in speed between teams (cars) and between drivers, in seconds per lap. A higher line means bigger differences.</p>${chart}</section>
         <section class="card"><h2>Cars compared with drivers</h2>
           <p class="sub">In ${first.season} the cars differed ${(first.car / first.driver).toFixed(1)} times more than the drivers; in ${low.season}, when the field was tightest, ${(low.car / low.driver).toFixed(1)} times.</p>
-          <table class="ratio-table"><thead><tr><th>Season</th><th>Cars</th><th>Drivers</th><th>Ratio</th></tr></thead><tbody>${table}</tbody></table></section>
+          <table class="ratio-table"><thead><tr><th>Season</th><th>Cars</th><th>Drivers</th><th>Cars vs drivers</th></tr></thead><tbody>${table}</tbody></table></section>
       </div>`;
   }
 
@@ -423,7 +482,7 @@
         const round = parts[2] ? Number(parts[2]) : calendar[calendar.length - 1].round;
         await renderRace(season, round, parts[3]);
       } else if (name === 'pace') {
-        await renderPace(Number(parts[1]));
+        await renderPace(Number(parts[1]), parts[2]);
       } else if (name === 'car-vs-driver') {
         await renderSpread();
       } else {
