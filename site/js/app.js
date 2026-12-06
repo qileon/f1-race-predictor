@@ -44,7 +44,7 @@
 
   async function getJson(path) {
     if (!cache[path]) {
-      cache[path] = fetch(path).then((r) => {
+      cache[path] = fetch(path, { cache: 'no-cache' }).then((r) => {
         if (!r.ok) throw new Error('Could not load ' + path);
         return r.json();
       });
@@ -52,10 +52,60 @@
     return cache[path];
   }
 
+  /* A dropdown whose list scrolls: the native list of a select cannot be limited in height. */
   function select(id, options, value, label) {
-    const items = options.map((o) => `<option value="${esc(o.value)}"${String(o.value) === String(value) ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
-    return `<select id="${id}" aria-label="${esc(label)}">${items}</select>`;
+    const current = options.find((o) => String(o.value) === String(value)) || options[0];
+    const items = options.map((o) => `<li role="option" tabindex="-1" data-value="${esc(o.value)}"${String(o.value) === String(current.value) ? ' aria-selected="true"' : ''}>${esc(o.label)}</li>`).join('');
+    return `<div class="dd" id="${id}" data-value="${esc(current.value)}">
+      <button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(label)}">${esc(current.label)}</button>
+      <ul class="dd-list" role="listbox" aria-label="${esc(label)}" hidden>${items}</ul></div>`;
   }
+
+  function closeDropdowns(except) {
+    document.querySelectorAll('.dd').forEach((dd) => {
+      if (dd === except) return;
+      dd.querySelector('.dd-list').hidden = true;
+      dd.querySelector('.dd-btn').setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function chooseOption(dd, li) {
+    dd.value = li.dataset.value;
+    dd.dataset.value = li.dataset.value;
+    dd.querySelector('.dd-btn').textContent = li.textContent;
+    dd.querySelectorAll('li').forEach((x) => x.toggleAttribute('aria-selected', x === li));
+    closeDropdowns();
+    dd.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function openDropdown(dd) {
+    closeDropdowns(dd);
+    const list = dd.querySelector('.dd-list');
+    list.hidden = false;
+    dd.querySelector('.dd-btn').setAttribute('aria-expanded', 'true');
+    const selected = list.querySelector('[aria-selected]') || list.firstElementChild;
+    if (selected) { list.scrollTop = Math.max(0, selected.offsetTop - list.clientHeight / 2); selected.focus({ preventScroll: true }); }
+  }
+
+  document.addEventListener('click', (e) => {
+    const dd = e.target.closest('.dd');
+    if (!dd) { closeDropdowns(); return; }
+    const li = e.target.closest('li');
+    if (li) { chooseOption(dd, li); return; }
+    if (dd.querySelector('.dd-list').hidden) openDropdown(dd); else closeDropdowns();
+  });
+  document.addEventListener('keydown', (e) => {
+    const dd = e.target.closest && e.target.closest('.dd');
+    if (!dd) return;
+    const list = dd.querySelector('.dd-list');
+    if (e.key === 'Escape') { closeDropdowns(); dd.querySelector('.dd-btn').focus(); return; }
+    if (list.hidden) { if (e.key === 'ArrowDown') { e.preventDefault(); openDropdown(dd); } return; }
+    const items = [...list.querySelectorAll('li')];
+    const at = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); (items[at + 1] || items[0]).focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); (items[at - 1] || items[items.length - 1]).focus(); }
+    else if ((e.key === 'Enter' || e.key === ' ') && at >= 0) { e.preventDefault(); chooseOption(dd, items[at]); dd.querySelector('.dd-btn').focus(); }
+  });
 
   /* ---------- line chart ---------- */
   function lineChart(opts) {
@@ -110,7 +160,81 @@
     return list;
   }
 
-  async function renderRace(season, round) {
+  function stageTabs(season, round, active, hasQualifying) {
+    if (!hasQualifying) return '';
+    const tab = (id, label, href) => `<a href="${href}" class="${active === id ? 'active' : ''}">${label}</a>`;
+    return `<nav class="stage-tabs" aria-label="Forecast stage">${tab('qualifying', 'Qualifying forecast', `#/race/${season}/${round}/qualifying`)}${tab('race', 'Race forecast', `#/race/${season}/${round}`)}</nav>`;
+  }
+
+  function bindPickers(season) {
+    document.getElementById('season').addEventListener('change', (e) => { location.hash = `#/race/${e.target.value}/1`; });
+    document.getElementById('round').addEventListener('change', (e) => { location.hash = `#/race/${season}/${e.target.value}`; });
+  }
+
+  function renderQualifying(season, round, race, meta, calendar, seasons) {
+    const drivers = race.qualifying;
+    const decided = !race.qualifying_upcoming;
+    const surname = (id) => driver(id).short.replace(/^[A-Z]\.\s*/, '');
+    const named = (r) => `<mark class="team" style="--team:${team(r.team).color}">${esc(surname(r.id))}</mark>`;
+    const byPole = [...drivers].sort((a, b) => b.p_win - a.p_win);
+    const top = byPole[0];
+    const poleSitter = drivers.find((r) => r.actual === 1);
+    const practiceBest = drivers.filter((r) => r.practice_gap !== null).length;
+    let leadText;
+    if (decided && poleSitter) {
+      leadText = `${named(poleSitter)} took pole${poleSitter.id === top.id ? ', as the forecast expected' : `, with a ${pct(poleSitter.p_win)} chance beforehand. The favourite was ${esc(surname(top.id))} with ${pct(top.p_win)}`}.`;
+    } else {
+      leadText = `${named(top)} is the favourite for pole, with a ${pct(top.p_win)} chance.`;
+    }
+    const leadSmall = practiceBest ? 'Forecast made after practice, before qualifying.' : 'No practice data for this weekend, so the forecast uses the earlier races only.';
+    const maxPole = Math.max(...drivers.map((r) => r.p_win));
+    const rowHtml = (r, i) => {
+      const bar = `<div class="winbar"><div class="winbar-track"><div class="winbar-fill" style="width:${maxPole ? (r.p_win / maxPole) * 100 : 0}%;background:${team(r.team).color}"></div></div><span>${pct(r.p_win)}</span></div>`;
+      const gap = r.practice_gap === null ? '–' : (r.practice_gap === 0 ? 'Fastest' : `+${r.practice_gap.toFixed(2)}%`);
+      return `<tr class="${i >= 10 ? 'extra' : ''}"${i >= 10 ? ' hidden' : ''}>
+        <td class="rank">${i + 1}</td>
+        <td class="driver"><div class="driver-cell"><span class="team-bar" style="background:${team(r.team).color}"></span><span class="driver-name">${esc(driver(r.id).name)}</span></div></td>
+        <td class="team-col">${esc(team(r.team).name)}</td>
+        <td class="num muted">${gap}</td>
+        <td class="win-col">${bar}</td>
+        <td class="num">${pct(r.p_podium)}</td>
+        <td class="num">${pct(r.p_top10)}</td>
+        ${decided ? `<td class="num hide-mobile result-col">${r.actual === null ? '–' : 'P' + r.actual}</td>` : ''}</tr>`;
+    };
+    const raceOptions = calendar.map((r) => ({ value: r.round, label: `R${r.round} ${r.name.replace(' Grand Prix', '')}` }));
+    view.innerHTML = `
+      <section class="race-head">
+        <div class="controls">${select('season', seasons.map((s) => ({ value: s, label: s + ' season' })), season, 'Season')}${select('round', raceOptions, round, 'Race')}</div>
+        <div class="meta-line"><b>Round ${meta.round}</b> · ${esc(meta.circuit)}, ${esc(meta.locality)}, ${esc(meta.country)} · ${esc(formatDate(meta.date))}</div>
+        <h1>${esc(meta.name)}</h1>
+        ${stageTabs(season, round, 'qualifying', true)}
+        <p class="status-line">${decided ? 'Forecast made before qualifying, shown next to the result.' : 'Forecast made after practice. Qualifying has not been run yet.'}</p>
+      </section>
+      <section class="lead">
+        <div><p>${leadText}</p><small>${leadSmall}</small></div>
+        <img class="lead-car" src="${carSrc(top.team)}" alt="">
+      </section>
+      <section class="block">
+        <h2>Predicted qualifying</h2>
+        <p class="sub">Where each driver is expected to qualify. The three percentages are the chance of pole, of a place in the front three and of a place in the top 10.</p>
+        <div class="table-wrap"><table class="predictions"><thead><tr><th>Pos</th><th>Driver</th><th class="team-col">Team</th><th class="num">Practice<small>gap to best</small></th><th>Pole<small>chance</small></th><th class="num">Front 3<small>chance</small></th><th class="num">Top 10<small>chance</small></th>${decided ? '<th class="num hide-mobile">Qualified<small>actual</small></th>' : ''}</tr></thead>
+        <tbody>${drivers.map(rowHtml).join('')}</tbody></table></div>
+        ${drivers.length > 10 ? `<button class="show-all" id="showAll" type="button">Show all ${drivers.length} drivers</button>` : ''}
+        <p class="note">Practice gap is each driver's best practice lap compared with the quickest lap of the same session. It is one of the inputs, next to the results of earlier races.</p>
+      </section>`;
+    bindPickers(season);
+    const showAll = document.getElementById('showAll');
+    if (showAll) {
+      showAll.addEventListener('click', () => {
+        const hidden = view.querySelectorAll('tr.extra');
+        const opening = hidden[0].hasAttribute('hidden');
+        hidden.forEach((tr) => { if (opening) tr.removeAttribute('hidden'); else tr.setAttribute('hidden', ''); });
+        showAll.textContent = opening ? 'Show top 10 only' : `Show all ${drivers.length} drivers`;
+      });
+    }
+  }
+
+  async function renderRace(season, round, stage) {
     const seasons = index.test_seasons;
     if (!seasons.includes(season)) season = seasons[seasons.length - 1];
     const calendar = index.races[season];
@@ -120,6 +244,7 @@
     const meta = calendar.find((r) => r.round === round);
     const top = race.drivers[0];
     const finished = !race.upcoming;
+    if (stage === 'qualifying' && race.qualifying) { renderQualifying(season, round, race, meta, calendar, seasons); return; }
 
     const shares = {};
     let totalPoints = 0;
@@ -183,6 +308,7 @@
         <div class="controls">${select('season', seasons.map((s) => ({ value: s, label: s + ' season' })), season, 'Season')}${select('round', raceOptions, round, 'Race')}</div>
         <div class="meta-line"><b>Round ${meta.round}</b> · ${esc(meta.circuit)}, ${esc(meta.locality)}, ${esc(meta.country)} · ${esc(formatDate(meta.date))}</div>
         <h1>${esc(meta.name)}</h1>
+        ${stageTabs(season, round, 'race', !!race.qualifying)}
         <p class="status-line">${finished ? 'Forecast made before the race, shown next to the result.' : 'Forecast made after qualifying. The race has not been run yet.'}</p>
       </section>
       <section class="lead">
@@ -206,8 +332,7 @@
         </aside>
       </div>`;
 
-    document.getElementById('season').addEventListener('change', (e) => { location.hash = `#/race/${e.target.value}/1`; });
-    document.getElementById('round').addEventListener('change', (e) => { location.hash = `#/race/${season}/${e.target.value}`; });
+    bindPickers(season);
     const showAll = document.getElementById('showAll');
     if (showAll) {
       showAll.addEventListener('click', () => {
@@ -280,27 +405,6 @@
       </div>`;
   }
 
-  /* ---------- about ---------- */
-  function renderAbout() {
-    view.innerHTML = `<div class="page">
-      <h1>How it works</h1>
-      <p class="lead-text">This project predicts Formula 1 finishing orders from what is known before the race, and checks every prediction on races it has not seen.</p>
-      <h2>The race forecasts</h2>
-      <p>For every race, a model estimates the strength of each driver from the grid, the qualifying lap times, recent form and track history. The race is then simulated 5,000 times with random noise on top of those strengths. The share of simulated races in which a driver wins is his win probability; the same goes for the podium and the top 10. The forecasts use only races before the one being predicted, and the model is refit at the start of every season.</p>
-      <h2>Car and driver</h2>
-      <p>A second model looks at the gap to the pole sitter in every qualifying session. Two drivers in the same car share the car part of that gap, so the difference between them points at the driver part. Drivers who change team link the cars together. The result is the pace of each car and each driver in percent of a lap, with credible intervals.</p>
-      <h2>Limits</h2>
-      <ul>
-        <li>The forecasts are close to calibrated on average (drivers given about a 30% chance to win win about that often), but a Formula 1 race is hard to predict: the favourite misses often, and the grid alone already says most of it.</li>
-        <li>There is no separate model of retirements, so a retirement counts as part of the noise.</li>
-        <li>The car and driver model is about qualifying, not race pace. Drivers who always had the same teammate have wide intervals.</li>
-        <li>Expected points use the current scoring system for every season.</li>
-      </ul>
-      <h2>Data and code</h2>
-      <p>Results and qualifying times come from the Jolpica F1 API, the successor of the Ergast API. The full method, the evaluation and the code are in the project repository. This is an independent hobby project, not affiliated with Formula 1, the FIA or any team.</p>
-    </div>`;
-  }
-
   /* ---------- router ---------- */
   function setActive(route) {
     document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === route));
@@ -317,13 +421,11 @@
         const season = parts[1] ? Number(parts[1]) : seasons[seasons.length - 1];
         const calendar = index.races[season] || index.races[seasons[seasons.length - 1]];
         const round = parts[2] ? Number(parts[2]) : calendar[calendar.length - 1].round;
-        await renderRace(season, round);
+        await renderRace(season, round, parts[3]);
       } else if (name === 'pace') {
         await renderPace(Number(parts[1]));
       } else if (name === 'car-vs-driver') {
         await renderSpread();
-      } else if (name === 'about') {
-        renderAbout();
       } else {
         location.hash = '#/race';
       }

@@ -171,3 +171,20 @@ svg.chart .grid-line { stroke: var(--grid-line); stroke-width: 1; }
   .winbar span { width: auto; font-size: 18px; }
   table.predictions th.num, table.predictions td.num { width: 50px; }
 }
+
+/* Qualifying / race switch */
+.stage-tabs { display: flex; gap: 8px; margin: 18px 0 14px; }
+.stage-tabs a { padding: 8px 18px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-weight: 600; color: var(--muted); }
+.stage-tabs a:hover { color: var(--text); border-color: var(--text); }
+.stage-tabs a.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Dropdown with a scrolling list */
+.dd { position: relative; display: inline-block; }
+.dd-btn { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 8px 40px 8px 18px; font-weight: 600; font-size: 14px; cursor: pointer; color: var(--text); text-align: left; position: relative; }
+.dd-btn::after { content: ""; position: absolute; right: 16px; top: 50%; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); }
+.dd-btn[aria-expanded="true"] { border-color: var(--accent); }
+.dd-list { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 100%; max-height: 320px; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); white-space: nowrap; scrollbar-width: thin; }
+.dd-list[hidden] { display: none; }
+.dd-list li { padding: 8px 12px; border-radius: 8px; cursor: pointer; font-weight: 500; border-left: 3px solid transparent; }
+.dd-list li:hover, .dd-list li:focus { background: var(--soft); outline: none; }
+.dd-list li[aria-selected] { font-weight: 700; border-left-color: var(--accent); }
