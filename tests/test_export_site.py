@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from f1predictor.export_site import (
+    add_race_facts,
     calendar_entry,
     circuit_winners,
     directory,
@@ -245,3 +246,38 @@ def test_nothing_is_fetched_when_every_race_has_times():
             raise AssertionError("should not be called")
 
     assert fill_qualifying_times(table, [], {}, Fail()).equals(table)
+
+
+def test_a_finished_race_gets_what_happened_to_it_and_to_its_drivers():
+    payloads = {2024: [{"round": 1, "drivers": [{"id": "max_verstappen"}, {"id": "leclerc"}]}]}
+    table = pd.DataFrame(
+        {
+            "season": [2024, 2024],
+            "round": [1, 1],
+            "driver_id": ["max_verstappen", "leclerc"],
+            "qualifying_position": [1.0, float("nan")],
+            "status": ["Lapped", "Collision"],
+        }
+    )
+    events = {"safety_car": 1, "virtual_safety_car": 0, "red_flag": 0, "rain": False}
+    incidents = {(2024, 1): {"events": events, "drivers": {"leclerc": {"out_lap": 4}}}}
+
+    add_race_facts(payloads, table, incidents)
+
+    race = payloads[2024][0]
+    assert race["events"] == events
+    assert race["drivers"] == [
+        {"id": "max_verstappen", "quali": 1},
+        {"id": "leclerc", "out": "Collision", "out_lap": 4},
+    ]
+
+
+def test_an_upcoming_race_gets_no_facts():
+    payloads = {2024: [{"round": 2, "upcoming": True, "drivers": [{"id": "leclerc"}]}]}
+    table = pd.DataFrame(
+        {"season": [], "round": [], "driver_id": [], "qualifying_position": [], "status": []}
+    )
+
+    add_race_facts(payloads, table, {})
+
+    assert payloads[2024][0] == {"round": 2, "upcoming": True, "drivers": [{"id": "leclerc"}]}

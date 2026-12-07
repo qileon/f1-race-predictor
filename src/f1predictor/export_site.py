@@ -16,6 +16,7 @@ import pandas as pd
 
 from f1predictor.config import data_dir
 from f1predictor.data.build import load_race_table
+from f1predictor.data.incidents import download_incidents
 from f1predictor.data.jolpica import JolpicaClient
 from f1predictor.data.practice import (
     FIRST_PRACTICE_SEASON,
@@ -106,6 +107,35 @@ def race_payloads(rows: pd.DataFrame) -> dict[int, list[dict]]:
             entry["upcoming"] = True
         payloads.setdefault(int(season), []).append(entry)
     return payloads
+
+
+def _finished(status: str) -> bool:
+    return status in ("Finished", "Lapped") or status.startswith("+")
+
+
+def add_race_facts(payloads: dict[int, list[dict]], table: pd.DataFrame, incidents: dict) -> None:
+    """Add to every finished race what happened in it: for the page that compares it with the forecast.
+
+    A driver entry gets the qualifying position (`quali`), why they did not finish (`out`),
+    and from `download_incidents` the laps completed and the penalties; the race gets `events`.
+    """
+    rows = {(int(r.season), int(r.round), str(r.driver_id)): r for r in table.itertuples()}
+    for season, races in payloads.items():
+        for race in races:
+            if race.get("upcoming"):
+                continue
+            found = incidents.get((season, race["round"]))
+            if found is not None:
+                race["events"] = found["events"]
+            for entry in race["drivers"]:
+                row = rows.get((season, race["round"], entry["id"]))
+                if row is not None:
+                    if not pd.isna(row.qualifying_position):
+                        entry["quali"] = int(row.qualifying_position)
+                    if not pd.isna(row.status) and not _finished(str(row.status)):
+                        entry["out"] = str(row.status)
+                if found is not None:
+                    entry.update(found["drivers"].get(entry["id"], {}))
 
 
 def full_predictor() -> PlackettLucePredictor:
@@ -325,7 +355,9 @@ def main(argv: list[str] | None = None) -> None:
     out = args.site / "data"
     _write(out / "index.json", {**names, "test_seasons": TEST_SEASONS, "circuit_winners": circuit_winners(results)})
     qualifying = qualifying_payloads(quali_rows)
-    for season, races in race_payloads(rows).items():
+    forecasts = race_payloads(rows)
+    add_race_facts(forecasts, table, download_incidents(openf1, results, codes, today=pd.Timestamp.now()))
+    for season, races in forecasts.items():
         for race in races:
             forecast = qualifying.get((season, race["round"]))
             if forecast is not None:

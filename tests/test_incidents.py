@@ -1,0 +1,111 @@
+from f1predictor.data.incidents import download_incidents, driver_incidents, race_events
+
+
+def message(text, category="Other", flag=None):
+    return {"category": category, "flag": flag, "message": text}
+
+
+ACRONYMS = {10: "GAS", 41: "LIN"}
+CODES = {"GAS": "gasly", "LIN": "arvid_lindblad"}
+
+
+def test_safety_cars_virtual_safety_cars_and_red_flags_are_counted_once_each():
+    control = [
+        message("VSC DEPLOYED", "SafetyCar"),
+        message("VSC ENDING", "SafetyCar"),
+        message("VIRTUAL SAFETY CAR DEPLOYED", "SafetyCar"),
+        message("SAFETY CAR DEPLOYED", "SafetyCar"),
+        message("SAFETY CAR IN THIS LAP", "SafetyCar"),
+        message("RED FLAG", "Flag", flag="RED"),
+    ]
+
+    assert race_events(control, [{"rainfall": 0}]) == {
+        "safety_car": 1, "virtual_safety_car": 2, "red_flag": 1, "rain": False,
+    }
+
+
+def test_any_rain_reading_marks_the_race_as_rainy():
+    assert race_events([], [{"rainfall": 0}, {"rainfall": 1}])["rain"] is True
+
+
+def test_a_penalty_is_listed_once_with_its_reason():
+    control = [
+        message("FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 10 (GAS) - CAUSING A COLLISION (17:04:14)"),
+        message("FIA STEWARDS: PENALTY SERVED - 5 SECOND TIME PENALTY FOR CAR 10 (GAS) (17:04:14)"),
+    ]
+
+    result = driver_incidents(control, [], ACRONYMS, CODES)
+
+    assert result == {"gasly": {"penalties": ["5 s penalty: causing a collision"]}}
+
+
+def test_drive_through_and_stop_and_go_penalties_are_read_too():
+    control = [
+        message("FIA STEWARDS: DRIVE THROUGH PENALTY FOR CAR 10 (GAS) - PIT LANE SPEEDING"),
+        message("FIA STEWARDS: 10 SECOND STOP/GO PENALTY FOR CAR 41 (LIN) - STARTING PROCEDURE INFRINGEMENT"),
+    ]
+
+    result = driver_incidents(control, [], ACRONYMS, CODES)
+
+    assert result["gasly"]["penalties"] == ["drive-through penalty: pit lane speeding"]
+    assert result["arvid_lindblad"]["penalties"] == ["10 s stop-and-go penalty: starting procedure infringement"]
+
+
+def test_a_retirement_records_the_laps_completed():
+    results = [
+        {"driver_number": 41, "dnf": True, "dns": False, "number_of_laps": 0},
+        {"driver_number": 10, "dnf": False, "dns": False, "number_of_laps": 58},
+    ]
+
+    assert driver_incidents([], results, ACRONYMS, CODES) == {"arvid_lindblad": {"out_lap": 0}}
+
+
+class FakeOpenF1:
+    def __init__(self):
+        self.refreshed = []
+
+    def sessions(self, year, refresh=False):
+        return [
+            {"session_name": "Race", "date_start": "2024-03-02T15:00:00+00:00", "meeting_key": 1, "session_key": 100},
+            {"session_name": "Race", "date_start": "2024-03-09T15:00:00+00:00", "meeting_key": 2, "session_key": 200},
+        ]
+
+    def get(self, endpoint, refresh=False, session_key=None):
+        if refresh:
+            self.refreshed.append((endpoint, session_key))
+        if session_key == 200:
+            return []
+        return {"race_control": [message("VSC DEPLOYED", "SafetyCar")], "weather": [{"rainfall": 0}]}[endpoint]
+
+    def drivers(self, session_key):
+        return [{"driver_number": 41, "name_acronym": "LIN"}]
+
+    def session_result(self, session_key, refresh=False):
+        return [{"driver_number": 41, "dnf": True, "number_of_laps": 3}] if session_key == 100 else []
+
+
+RACES = [
+    {"season": "2024", "round": "1", "date": "2024-03-02"},
+    {"season": "2024", "round": "2", "date": "2024-03-09"},
+    {"season": "2022", "round": "1", "date": "2022-03-20"},
+]
+
+
+def test_download_gives_the_events_of_each_race_openf1_has():
+    result = download_incidents(FakeOpenF1(), RACES, CODES)
+
+    assert result == {
+        (2024, 1): {
+            "events": {"safety_car": 0, "virtual_safety_car": 1, "red_flag": 0, "rain": False},
+            "drivers": {"arvid_lindblad": {"out_lap": 3}},
+        }
+    }
+
+
+def test_only_recent_races_are_downloaded_again():
+    import pandas as pd
+
+    fake = FakeOpenF1()
+    download_incidents(fake, RACES, CODES, today=pd.Timestamp("2024-03-12"), refresh_days=5)
+
+    assert {key for _, key in fake.refreshed} == {200}
