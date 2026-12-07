@@ -15,8 +15,9 @@ import pandas as pd
 from f1predictor.data.practice import FIRST_PRACTICE_SEASON, weekend_sessions
 
 PENALTY = re.compile(
-    r"^FIA STEWARDS: (?P<kind>DRIVE THROUGH|\d+ SECOND (?:TIME|STOP/GO|STOP AND GO)) PENALTY"
-    r" FOR CAR (?P<number>\d+) \(\w+\) - (?P<reason>.+?)(?: \(\d\d:\d\d(?::\d\d)?\))?$"
+    r"^FIA STEWARDS: (?:LAP \d+ TURN \d+ INCIDENT )?"
+    r"(?P<kind>DRIVE THROUGH|STOP-AND-GO|\d+ SECOND (?:TIME|STOP/GO|STOP AND GO)) PENALTY"
+    r" FOR CAR (?P<number>\d+) \(\w+\)(?: ?- ?(?P<reason>.+?))?(?: \(\d\d:\d\d(?::\d\d)?\))?$"
 )
 
 
@@ -36,13 +37,13 @@ def race_events(control: list[dict], weather: list[dict]) -> dict:
     return {"safety_car": safety_car, "virtual_safety_car": virtual, "red_flag": red, "rain": rain}
 
 
-def _penalty_text(kind: str, reason: str) -> str:
-    if kind == "DRIVE THROUGH":
-        name = "drive-through"
+def _penalty_text(kind: str, reason: str | None) -> str:
+    if kind in ("DRIVE THROUGH", "STOP-AND-GO"):
+        name = "drive-through" if kind == "DRIVE THROUGH" else "stop-and-go"
     else:
         seconds = kind.split()[0]
         name = f"{seconds} s" if kind.endswith("TIME") else f"{seconds} s stop-and-go"
-    return f"{name} penalty: {reason.lower()}"
+    return f"{name} penalty: {reason.lower()}" if reason else f"{name} penalty"
 
 
 def driver_incidents(

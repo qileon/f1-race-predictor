@@ -1,3 +1,5 @@
+import pytest
+
 from f1predictor.data.incidents import download_incidents, driver_incidents, race_events
 
 
@@ -49,6 +51,24 @@ def test_drive_through_and_stop_and_go_penalties_are_read_too():
 
     assert result["gasly"]["penalties"] == ["drive-through penalty: pit lane speeding"]
     assert result["arvid_lindblad"]["penalties"] == ["10 s stop-and-go penalty: starting procedure infringement"]
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 10 (GAS)", "5 s penalty"),
+        ("FIA STEWARDS: STOP-AND-GO PENALTY FOR CAR 10 (GAS) - YELLOW FLAG INFRINGEMENT (14:02:11)",
+         "stop-and-go penalty: yellow flag infringement"),
+        ("FIA STEWARDS: LAP 1 TURN 4 INCIDENT 10 SECOND TIME PENALTY FOR CAR 10 (GAS) - CAUSING A COLLISION",
+         "10 s penalty: causing a collision"),
+        ("FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 10 (GAS) -LEAVING THE TRACK AND GAINING AN ADVANTAGE",
+         "5 s penalty: leaving the track and gaining an advantage"),
+    ],
+)
+def test_other_ways_the_stewards_word_a_penalty(text, expected):
+    result = driver_incidents([message(text)], [], ACRONYMS, CODES)
+
+    assert result == {"gasly": {"penalties": [expected]}}
 
 
 def test_a_retirement_records_the_laps_completed():
