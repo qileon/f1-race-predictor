@@ -144,6 +144,76 @@
     return svg + `<div class="chart-legend">${legend}</div>`;
   }
 
+  /* ---------- forecast against the result ---------- */
+  const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+  /* What is on record for one driver. These are facts about the race, not proven causes. */
+  function whatHappened(r) {
+    const facts = [];
+    if (r.out === 'Disqualified' || r.out === 'Did not start') {
+      facts.push(r.out);
+    } else if (r.out) {
+      const when = r.out_lap === undefined ? 'Retired' : (r.out_lap === 0 ? 'Retired on the first lap' : `Retired after ${plural(r.out_lap, 'lap')}`);
+      facts.push(r.out === 'Retired' ? when : `${when}: ${r.out.toLowerCase()}`);
+    }
+    (r.penalties || []).forEach((text) => facts.push(sentence(text)));
+    if (r.grid === 0) facts.push('Started from the pit lane');
+    else if (r.quali !== undefined && r.grid - r.quali >= 3) facts.push(`Started ${ordinal(r.grid)} after qualifying ${ordinal(r.quali)}`);
+    return facts;
+  }
+
+  function scorecard(race, ordered, season) {
+    const surname = (id) => driver(id).short.replace(/^[A-Z]\.\s*/, '');
+    const favourite = race.drivers[0];
+    const winner = race.drivers.find((r) => r.finish === 1);
+    const hits = (key, size) => [...race.drivers].sort((a, b) => b[key] - a[key]).slice(0, size).filter((r) => r.finish <= size).length;
+    const stat = (label, value, detail) => `<div class="score"><span class="score-label">${label}</span><strong>${value}</strong><span>${detail}</span></div>`;
+    const stats = [
+      stat('Winner', esc(surname(winner.id)), winner.id === favourite.id
+        ? `Our favourite, at ${pct(winner.p_win)}`
+        : `We gave ${pct(winner.p_win)}. Favourite was ${esc(surname(favourite.id))} (${pct(favourite.p_win)}), who finished ${ordinal(favourite.finish)}`),
+      stat('Podium', `${hits('p_podium', 3)} of 3`, 'of our top three finished on it'),
+      stat('Top 10', `${hits('p_top10', 10)} of 10`, 'of our ten finished in the points')
+    ].join('');
+
+    const surprises = ordered.map((r, i) => ({ r, expected: i + 1, miss: Math.abs(r.finish - (i + 1)) }))
+      .filter((x) => x.miss >= 3).sort((a, b) => b.miss - a.miss).slice(0, 5);
+    const rows = surprises.map(({ r, expected }) => {
+      const facts = whatHappened(r);
+      const better = r.finish < expected;
+      return `<tr><td class="driver"><div class="driver-cell"><span class="team-bar" style="background:${team(r.team).color}"></span><span class="driver-name">${esc(surname(r.id))}</span></div></td>
+        <td class="num muted">${ordinal(expected)}</td>
+        <td class="num"><span class="${better ? 'better' : 'worse'}">${better ? '▲' : '▼'} ${ordinal(r.finish)}</span></td>
+        <td class="${facts.length ? '' : 'muted'}">${facts.length ? facts.map(esc).join('<br>') : 'No incident on record'}</td></tr>`;
+    }).join('');
+    const surpriseHtml = rows
+      ? `<h3>Biggest surprises</h3><div class="table-wrap"><table class="predictions surprises"><thead><tr><th>Driver</th><th class="num">Expected</th><th class="num">Finished</th><th>What happened</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : '<p class="note">Nobody finished more than two places from where the forecast put them.</p>';
+
+    const e = race.events;
+    const retired = race.drivers.filter((r) => r.out && r.out !== 'Disqualified' && r.out !== 'Did not start').length;
+    const chips = [plural(retired, 'retirement')];
+    if (e) {
+      chips.push(e.safety_car ? plural(e.safety_car, 'safety car') : 'No safety car');
+      if (e.virtual_safety_car) chips.push(plural(e.virtual_safety_car, 'virtual safety car'));
+      if (e.red_flag) chips.push(plural(e.red_flag, 'red flag'));
+      chips.push(e.rain ? 'Rain' : 'Dry');
+    }
+    const caveat = e
+      ? 'This lists what is on record. It does not prove why a forecast missed: strategy and tyre wear are not in the data.'
+      : `Safety cars, penalties and weather are available from 2023 on, so only retirements and grid drops are shown for ${season}.`;
+
+    return `<section class="block scorecard">
+      <h2>How did the forecast do?</h2>
+      <div class="scores">${stats}</div>
+      ${surpriseHtml}
+      <div class="chips">${chips.map((c) => `<span>${c}</span>`).join('')}</div>
+      <p class="note">${caveat}</p>
+    </section>`;
+  }
+
   /* ---------- race page ---------- */
   function insights(race, meta, top, teamShares, season) {
     const list = [];
@@ -319,6 +389,7 @@
         <div><p>${leadText}</p><small>${leadSmall}</small></div>
         <img class="lead-car" src="${carSrc(top.team)}" alt="">
       </section>
+      ${finished && winner ? scorecard(race, ordered, season) : ''}
       <div class="race-layout">
         <section class="block">
           <h2>Predicted result</h2>
