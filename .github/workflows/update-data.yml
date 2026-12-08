@@ -2,11 +2,15 @@ name: Update data
 
 # Brings the forecasts and the data files of the website up to date during a race
 # weekend and the day after it. Sessions that already finished come from the cache, so a
-# run with nothing new is short. On Monday the car and driver pace model is refitted too.
+# run with nothing new is short. On Monday the car and driver pace model is refitted too,
+# by a schedule of its own: a scheduled run can start hours late, so the time it starts
+# says nothing about which schedule it belongs to.
 on:
   schedule:
     # Every three hours from Friday to Monday (UTC)
     - cron: "15 */3 * * 5,6,0,1"
+    # Monday morning, with the pace model
+    - cron: "45 1 * * 1"
   workflow_dispatch:
     inputs:
       skill:
@@ -44,10 +48,10 @@ jobs:
           restore-keys: f1-data-
 
       - name: Update the data
+        env:
+          REFIT: ${{ inputs.skill || github.event.schedule == '45 1 * * 1' }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.skill }}" = "true" ]; then
-            python -m f1predictor.update --skill
-          elif [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%u)" = "1" ] && [ "$(date -u +%H)" -lt 3 ]; then
+          if [ "$REFIT" = "true" ]; then
             python -m f1predictor.update --skill
           else
             python -m f1predictor.update
