@@ -28,15 +28,20 @@ from f1predictor.data.practice import (
 from f1predictor.data.openf1 import OpenF1Client
 from f1predictor.eval.splits import iter_races, pre_qualifying_view
 from f1predictor.features import feature_columns
-from f1predictor.live import driver_codes, fetch_next_race, fetch_upcoming
+from f1predictor.live import driver_codes, fetch_entrants, fetch_next_race, fetch_upcoming
 from f1predictor.models.probability import FULL_COLUMNS, PlackettLucePredictor
 from f1predictor.models.ranker import RankerPredictor
 from f1predictor.models.skill import car_pace, driver_advantage, fit, prepare
 
 DEFAULT_SITE = Path(__file__).resolve().parents[2] / "site"
-TEST_SEASONS = list(range(2018, 2027))
+FIRST_SITE_SEASON = 2018
 ALL_GROUPS = ("current", "form", "track", "career", "pace")
 PROBABILITY_FIELDS = ["p_win", "p_podium", "p_top10", "expected_finish", "finish_sd", "expected_points"]
+
+
+def seasons_from(table: pd.DataFrame, first: int) -> list[int]:
+    """Every season from `first` to the latest one in the table."""
+    return list(range(first, int(table["season"].max()) + 1))
 
 
 def calendar_entry(race: dict) -> dict:
@@ -152,7 +157,6 @@ def predict_upcoming(table: pd.DataFrame, race: pd.DataFrame) -> pd.DataFrame:
 
 
 QUALIFYING_FIELDS = ["p_win", "p_podium", "p_top10", "expected_finish", "finish_sd"]
-QUALIFYING_SEASONS = [2023, 2024, 2025, 2026]
 
 
 def qualifying_predictor():
@@ -172,13 +176,14 @@ def _qualifying_rows(race: pd.DataFrame, forecast: pd.DataFrame, actual) -> pd.D
     return pd.concat([part, forecast[QUALIFYING_FIELDS]], axis=1)
 
 
-def predict_qualifying(table: pd.DataFrame, seasons=QUALIFYING_SEASONS) -> pd.DataFrame:
+def predict_qualifying(table: pd.DataFrame, seasons=None) -> pd.DataFrame:
     """Forecasts made before qualifying, with the practice of the weekend, and the real result.
 
     `table` must already have the practice columns (`add_practice_columns`).
     """
     predictor = qualifying_predictor()
     parts = []
+    seasons = seasons or seasons_from(table, FIRST_PRACTICE_SEASON)
     for history, race, truth in iter_races(table, seasons, stage="qualifying"):
         parts.append(_qualifying_rows(race, predictor(history, race), truth["qualifying_position"]))
     return pd.concat(parts, ignore_index=True)
@@ -260,11 +265,11 @@ def pace_by_race(rows: pd.DataFrame) -> dict[int, list[dict]]:
     return result
 
 
-def predict_races(table: pd.DataFrame, seasons=TEST_SEASONS) -> pd.DataFrame:
-    """Forecasts of the full model for every test race, with the grid and the result."""
+def predict_races(table: pd.DataFrame, seasons=None) -> pd.DataFrame:
+    """Forecasts of the full model for every race since 2018, with the grid and the result."""
     predictor = full_predictor()
     parts = []
-    for history, race, truth in iter_races(table, seasons):
+    for history, race, truth in iter_races(table, seasons or seasons_from(table, FIRST_SITE_SEASON)):
         forecast = predictor(history, race)
         part = race[["season", "round", "driver_id", "constructor_id", "grid_position"]].copy()
         part["finish_position"] = truth["finish_position"]
@@ -337,25 +342,37 @@ def main(argv: list[str] | None = None) -> None:
     pace_rows = table
     if args.live:
         schedule = fetch_next_race()
-        found = None
+        found, entrants = None, {}
         if schedule is not None:
-            found = fetch_upcoming(table, codes, openf1, schedule, pd.Timestamp.now(tz="UTC"))
+            entrants = fetch_entrants(int(schedule["season"]))
+            try:
+                found = fetch_upcoming(table, codes, openf1, schedule, pd.Timestamp.now(tz="UTC"), entrants)
+            except ValueError as error:  # a stand-in the entry list does not have yet
+                print(f"no forecast for the next race: {error}")
         if found is None:
             print("no upcoming race to add (its qualifying is not over, or the season has ended)")
         else:
             meta, race = found
             pace_rows = pd.concat([table, race], ignore_index=True)
             names["races"].setdefault(str(meta["season"]), []).append(calendar_entry(schedule))
+            for code, e in entrants.items():
+                names["drivers"].setdefault(
+                    e["id"],
+                    {"name": f"{e['given']} {e['family']}", "short": f"{e['given'][:1]}. {e['family']}",
+                     "code": code, "number": e["number"]},
+                )
             rows = pd.concat([rows, predict_upcoming(table, race)], ignore_index=True)
-            weekend = download_practice(openf1, [schedule], codes, [meta["season"]])
+            current = {**codes, **{code: e["id"] for code, e in entrants.items()}}
+            weekend = download_practice(openf1, [schedule], current, [meta["season"]])
             race_with_practice = add_practice_columns(race, pd.concat([practice, weekend], ignore_index=True))
             quali_rows = pd.concat([quali_rows, predict_upcoming_qualifying(quali_table, race_with_practice)], ignore_index=True)
             print(f"added {meta['race_name']} {meta['season']} (round {meta['round']}, grid from qualifying)")
 
     out = args.site / "data"
-    _write(out / "index.json", {**names, "test_seasons": TEST_SEASONS, "circuit_winners": circuit_winners(results)})
     qualifying = qualifying_payloads(quali_rows)
     forecasts = race_payloads(rows)
+    index = {**names, "test_seasons": sorted(forecasts), "circuit_winners": circuit_winners(results)}
+    _write(out / "index.json", index)
     add_race_facts(forecasts, table, download_incidents(openf1, results, codes, today=pd.Timestamp.now()))
     for season, races in forecasts.items():
         for race in races:

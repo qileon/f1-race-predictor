@@ -10,6 +10,7 @@ from f1predictor.export_site import (
     pace_by_race,
     qualifying_payloads,
     race_payloads,
+    seasons_from,
 )
 
 
@@ -281,3 +282,10 @@ def test_an_upcoming_race_gets_no_facts():
     add_race_facts(payloads, table, {})
 
     assert payloads[2024][0] == {"round": 2, "upcoming": True, "drivers": [{"id": "leclerc"}]}
+
+
+def test_the_site_seasons_follow_the_data_into_new_years():
+    table = pd.DataFrame({"season": [2014, 2026, 2027, 2028]})
+
+    assert seasons_from(table, 2018) == list(range(2018, 2029))
+    assert seasons_from(table, 2023) == [2023, 2024, 2025, 2026, 2027, 2028]

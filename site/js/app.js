@@ -444,10 +444,12 @@
   async function renderPace(season, roundValue) {
     paceData = paceData || (await getJson('data/pace.json'));
     const byRace = await getJson('data/pace-by-race.json');
-    const seasons = Object.keys(paceData.car).map(Number).sort((a, b) => a - b);
+    const seasons = [...new Set([...Object.keys(paceData.car), ...Object.keys(byRace)].map(Number))].sort((a, b) => a - b);
     if (!seasons.includes(season)) season = seasons[seasons.length - 1];
     const races = byRace[season] || [];
-    const round = roundValue && races.some((r) => r.round === Number(roundValue)) ? Number(roundValue) : null;
+    const picked = roundValue && races.some((r) => r.round === Number(roundValue)) ? Number(roundValue) : null;
+    // a season that has just started has races but no season estimate yet
+    const round = picked === null && !paceData.car[season] && races.length ? races[races.length - 1].round : picked;
     const raceDay = round === null ? null : races.find((r) => r.round === round);
     const shortDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -493,7 +495,7 @@
         <div class="value">${seconds >= 0 ? '+' : '−'}${Math.abs(seconds).toFixed(2)} s</div></div>`;
     }).join('');
 
-    const roundOptions = [{ value: 'season', label: 'Whole season' }, ...races.map((r) => ({ value: r.round, label: `R${r.round} ${r.name.replace(' Grand Prix', '')} · ${shortDate(r.date)}` }))];
+    const roundOptions = [...(paceData.car[season] ? [{ value: 'season', label: 'Whole season' }] : []), ...races.map((r) => ({ value: r.round, label: `R${r.round} ${r.name.replace(' Grand Prix', '')} · ${shortDate(r.date)}` }))];
     view.innerHTML = `
       <section class="hero"><div><div class="controls">${select('season', seasons.map((s) => ({ value: s, label: s + ' season' })), season, 'Season')}${races.length ? select('round', roundOptions, round === null ? 'season' : round, 'Race') : ''}</div>
         <h1>Fastest cars</h1>

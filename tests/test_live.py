@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from f1predictor.live import build_upcoming, driver_codes, fetch_upcoming
+from f1predictor.live import build_upcoming, driver_codes, entrants_from, fetch_upcoming
 from f1predictor.schema import PRE_RACE_COLUMNS
 
 META = {"season": 2026, "round": 3, "race_name": "Test Grand Prix", "circuit_id": "testring", "date": "2026-03-15"}
@@ -129,3 +129,48 @@ def test_fetch_upcoming_downloads_the_result_afresh():
     client = FakeOpenF1(WEEKEND, QUALI)
     fetch_upcoming(history(), CODES, client, SCHEDULE, AFTER_QUALIFYING)
     assert client.refreshed == [10]
+
+
+def test_the_team_of_the_weekend_wins_over_the_team_of_the_last_race():
+    race = build_upcoming(META, QUALI, ACRONYMS, CODES, history(), teams={4: "Ferrari", 1: "A Team Not Listed"})
+
+    teams = race.set_index("driver_id")["constructor_id"]
+    assert teams["lando_n"] == "ferrari"
+    assert teams["max_v"] == "red_bull"
+
+
+def test_a_new_driver_of_the_season_is_included():
+    quali = QUALI + [{"driver_number": 9, "position": 3, "duration": [90.0]}]
+
+    race = build_upcoming(
+        META, quali, {**ACRONYMS, 9: "NEW"}, {**CODES, "NEW": "new_driver"}, history(),
+        teams={9: "Cadillac"}, birth_dates={"new_driver": "2007-05-01"},
+    ).set_index("driver_id")
+
+    assert race.loc["new_driver", "constructor_id"] == "cadillac"
+    assert race.loc["new_driver", "driver_birth_date"] == pd.Timestamp("2007-05-01")
+
+
+def test_entrants_are_listed_by_their_three_letter_code():
+    drivers = [
+        {"driverId": "new_driver", "code": "NEW", "givenName": "New", "familyName": "Driver",
+         "dateOfBirth": "2007-05-01", "permanentNumber": "9"},
+        {"driverId": "no_code", "givenName": "No", "familyName": "Code"},
+    ]
+
+    assert entrants_from(drivers) == {
+        "NEW": {"id": "new_driver", "birth_date": "2007-05-01", "given": "New", "family": "Driver", "number": 9}
+    }
+
+
+def test_fetch_upcoming_knows_a_new_driver_from_the_entry_list():
+    class WithRookie(FakeOpenF1):
+        def drivers(self, session_key, refresh=False):
+            return super().drivers(session_key) + [{"driver_number": 9, "name_acronym": "NEW", "team_name": "Audi"}]
+
+    quali = QUALI + [{"driver_number": 9, "position": 3, "duration": [90.0]}]
+    entrants = {"NEW": {"id": "new_driver", "birth_date": "2007-05-01"}}
+
+    _, race = fetch_upcoming(history(), CODES, WithRookie(WEEKEND, quali), SCHEDULE, AFTER_QUALIFYING, entrants)
+
+    assert list(race["driver_id"]) == ["lando_n", "max_v", "new_driver"]
