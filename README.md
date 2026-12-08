@@ -1,6 +1,8 @@
 # F1 Race Predictor
 
-Predicting Formula 1 finishing orders from pre-race information, with proper backtesting and, later, a probabilistic split between driver skill and car performance.
+Chances of a win, a podium and points for every Formula 1 driver, from information known before the race, with proper backtesting and a split between driver skill and car performance.
+
+**What worked and what did not: [docs/findings.md](docs/findings.md).**
 
 See [docs/design.md](docs/design.md) for the idea and [docs/implementation-plan.md](docs/implementation-plan.md) for the plan.
 
@@ -13,7 +15,9 @@ See [docs/design.md](docs/design.md) for the idea and [docs/implementation-plan.
 - **Per-driver models:** a separate model for each driver was tried and is clearly worse than one shared model.
 - **Qualifying pace:** the qualifying lap times are in the race table, and a hierarchical Bayesian model (NumPyro) splits each driver's gap to pole into a car part and a driver part, see [docs/stage-3-plan.md](docs/stage-3-plan.md) and [docs/skill-results.md](docs/skill-results.md).
 - **Probabilities:** a Plackett-Luce model, fitted on earlier races and simulated, gives every driver's chance to win, to finish on the podium and in the top 10, scored with log loss and Brier score in [docs/probability-results.md](docs/probability-results.md).
-- **Website:** a static site shows the forecasts of every race since 2018, the car pace and the car-versus-driver split, see [Website](#website).
+- **Qualifying forecast:** before qualifying, the chance of pole, front three and top 10, using the weekend's practice laps from OpenF1 (2023 on), see [docs/qualifying-results.md](docs/qualifying-results.md).
+- **Website:** a static site shows every forecast next to the result, what was on record when it missed, and the pace of the cars, see [Website](#website).
+- **Automatic update:** a scheduled GitHub Actions workflow refreshes the data over race weekends.
 
 ## Baseline results (2018-2026, 195 races)
 
@@ -38,7 +42,7 @@ See [docs/design.md](docs/design.md) for the idea and [docs/implementation-plan.
 | Ranker, + qualifying pace | 0.642 | 3.53 | 43% | 1.89 |
 | One model per driver | 0.486 | 4.46 | 27% | 1.50 |
 
-The extra features improve the order of the whole field a little (Spearman +0.02), but the model is worse than the grid at picking the winner and the podium. A separate model per driver is much worse than the shared one: each driver has too few races for 22 features, and his own model beat the shared one for only 1 of 27 drivers. Details and per-season numbers are in [docs/model-results.md](docs/model-results.md).
+The extra features improve the order of the whole field a little (Spearman +0.02), but the model is worse than the grid at picking the winner and the podium. A separate model per driver is much worse than the shared one: each driver has too few races for 22 features, and a driver's own model beat the shared one for only 1 of 27 drivers. Details and per-season numbers are in [docs/model-results.md](docs/model-results.md).
 
 Adding the qualifying lap time gaps did not improve the ranker further.
 
@@ -66,12 +70,24 @@ The grid alone already says most of it. The model beats the grid slot rates on a
 
 ## Website
 
-The site in `site/` shows, for every race since 2018, the forecast next to the result, plus the car pace and the car-versus-driver split. The data files come from the models:
+The site in `site/` shows:
+
+- for every race since 2018, the forecast next to the result, with a short scorecard: winner, podium and top 10 hits, the biggest surprises, and from 2023 the safety cars, penalties and weather;
+- for every qualifying since 2023, the forecast made after practice;
+- how quick each team's car was at every race, and the car-versus-driver split.
 
 ```
-python -m f1predictor.export_site                  # writes site/data, refits the skill model
 python -m http.server 8000 --directory site        # then open http://localhost:8000
 ```
+
+## Keeping it up to date
+
+```
+python -m f1predictor.update            # new results, practice and the next race
+python -m f1predictor.update --skill    # also refit the car and driver pace model (slow)
+```
+
+The workflow in `.github/workflows/update-data.yml` runs the same command every three hours from Friday to Monday and commits what changed in `site/data`. It can also be started by hand from the Actions tab. The next race appears once its qualifying is over, and a new season needs no code change. GitHub switches scheduled workflows off after 60 days without activity in a repository, so after a long winter break it may have to be switched on again in the Actions tab.
 
 ## Setup
 
@@ -79,10 +95,13 @@ python -m http.server 8000 --directory site        # then open http://localhost:
 pip install -e ".[dev]"
 python -m pytest
 python -m f1predictor.data.build        # download and build the race table
+python -m f1predictor.data.practice     # practice sessions, 2023 on
 python -m f1predictor.eval.run_baselines
 python -m f1predictor.eval.run_models   # ranking models, a few minutes
 python -m f1predictor.eval.run_skill    # driver and car skill model, a few minutes
 python -m f1predictor.eval.run_probabilities  # race probabilities, a few minutes
+python -m f1predictor.eval.run_qualifying     # qualifying forecast, with and without practice
+python -m f1predictor.eval.run_review         # how often the published forecasts were right
 ```
 
-Downloaded data is cached outside the repository. Set `F1_DATA_DIR` to choose where.
+Downloaded data is cached outside the repository. Set `F1_DATA_DIR` to choose where. Race results and qualifying come from the [Jolpica-F1 API](https://github.com/jolpica/jolpica-f1), practice and race events from [OpenF1](https://openf1.org). This project is not affiliated with Formula 1.
