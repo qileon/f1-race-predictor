@@ -2,28 +2,28 @@
   'use strict';
 
   const TEAMS = {
-    mercedes: ['Mercedes', '#27f4d2'],
-    red_bull: ['Red Bull', '#3671c6'],
-    ferrari: ['Ferrari', '#e8002d'],
-    mclaren: ['McLaren', '#ff8000'],
-    aston_martin: ['Aston Martin', '#229971'],
-    alpine: ['Alpine', '#ff87bc'],
-    williams: ['Williams', '#64c4ff'],
-    rb: ['RB', '#6692ff'],
-    sauber: ['Sauber', '#52e252'],
-    haas: ['Haas', '#b6babd'],
-    cadillac: ['Cadillac', '#d0d4da'],
-    audi: ['Audi', '#c9c9c9'],
-    alfa: ['Alfa Romeo', '#b22222'],
-    alphatauri: ['AlphaTauri', '#5b7fb0'],
-    toro_rosso: ['Toro Rosso', '#5b7fb0'],
-    force_india: ['Force India', '#f596c8'],
-    racing_point: ['Racing Point', '#f596c8'],
-    renault: ['Renault', '#ffd800'],
-    lotus_f1: ['Lotus', '#8a6d3b'],
-    manor: ['Manor', '#9b3a5a'],
-    marussia: ['Marussia', '#9b3a5a'],
-    caterham: ['Caterham', '#2f8f5b']
+    mercedes: ['Mercedes', '#27f4d2', 'MER'],
+    red_bull: ['Red Bull', '#3671c6', 'RBR'],
+    ferrari: ['Ferrari', '#e8002d', 'FER'],
+    mclaren: ['McLaren', '#ff8000', 'MCL'],
+    aston_martin: ['Aston Martin', '#229971', 'AMR'],
+    alpine: ['Alpine', '#ff87bc', 'ALP'],
+    williams: ['Williams', '#64c4ff', 'WIL'],
+    rb: ['RB', '#6692ff', 'RB'],
+    sauber: ['Sauber', '#52e252', 'SAU'],
+    haas: ['Haas', '#b6babd', 'HAA'],
+    cadillac: ['Cadillac', '#d0d4da', 'CAD'],
+    audi: ['Audi', '#c9c9c9', 'AUD'],
+    alfa: ['Alfa Romeo', '#b22222', 'ALF'],
+    alphatauri: ['AlphaTauri', '#5b7fb0', 'AT'],
+    toro_rosso: ['Toro Rosso', '#5b7fb0', 'STR'],
+    force_india: ['Force India', '#f596c8', 'FI'],
+    racing_point: ['Racing Point', '#f596c8', 'RP'],
+    renault: ['Renault', '#ffd800', 'REN'],
+    lotus_f1: ['Lotus', '#8a6d3b', 'LOT'],
+    manor: ['Manor', '#9b3a5a', 'MAN'],
+    marussia: ['Marussia', '#9b3a5a', 'MAR'],
+    caterham: ['Caterham', '#2f8f5b', 'CAT']
   };
   const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const seriesColors = () => [cssVar('--s1'), cssVar('--s2'), cssVar('--s3')];
@@ -38,7 +38,7 @@
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const titleize = (id) => id.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-  const team = (id) => { const t = TEAMS[id]; return { name: t ? t[0] : titleize(id), color: t ? t[1] : '#8a8aa0' }; };
+  const team = (id) => { const t = TEAMS[id]; return { name: t ? t[0] : titleize(id), color: t ? t[1] : '#8a8aa0', code: t ? t[2] : id.slice(0, 3).toUpperCase() }; };
   const driver = (id) => (index.drivers[id] || { name: titleize(id), short: titleize(id), number: '' });
   const pct = (p) => (p > 0 && p < 0.01 ? '<1%' : Math.round(p * 100) + '%');
   const carSrc = (teamId) => `img/cars/${TEAMS[teamId] ? teamId : 'default'}.webp`;
@@ -428,19 +428,23 @@
     const mean = (xs) => { const v = xs.filter((x) => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 99; };
     const ordered = ids.map((id) => ({ id, ranks: ranksOf(id) })).sort((x, y) => mean(x.ranks) - mean(y.ranks));
     const rows = Math.max(...races.map((r) => r.teams.length));
+    const light = document.documentElement.dataset.theme === 'light';
+    const cell = (rank, r, id) => {
+      if (rank === null) return '<td></td>';
+      const hue = Math.round(135 * (1 - (rank - 1) / Math.max(rows - 1, 1)));
+      return `<td class="${r.round === selected ? 'on' : ''}" style="background:hsl(${hue} 68% ${light ? 56 : 36}%);color:${light && hue > 40 && hue < 110 ? '#14141a' : '#fff'}" title="${esc(team(id).name)}, ${esc(r.name.replace(' Grand Prix', ''))}: P${rank}">${rank}</td>`;
+    };
+    // wide screens: one row per team, one column per race
     const head = races.map((r) => `<th class="${r.round === selected ? 'on' : ''}"><a href="#/pace/${season}/${r.round}" title="${esc(r.name)}, ${esc(formatDate(r.date))}">${r.round}</a></th>`).join('');
-    const body = ordered.map((row) => {
-      const cells = row.ranks.map((rank, i) => {
-        if (rank === null) return '<td></td>';
-        const hue = Math.round(135 * (1 - (rank - 1) / Math.max(rows - 1, 1)));
-        const light = document.documentElement.dataset.theme === 'light';
-        const r = races[i];
-        return `<td class="${r.round === selected ? 'on' : ''}" style="background:hsl(${hue} 68% ${light ? 56 : 36}%);color:${light && hue > 40 && hue < 110 ? '#14141a' : '#fff'}" title="${esc(team(row.id).name)}, ${esc(r.name.replace(' Grand Prix', ''))}: P${rank}">${rank}</td>`;
-      }).join('');
-      return `<tr><th scope="row"><span class="team-bar" style="background:${team(row.id).color}"></span>${esc(team(row.id).name)}</th>${cells}</tr>`;
-    }).join('');
-    return `<div class="table-wrap"><table class="rank-grid"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+    const body = ordered.map((row) => `<tr><th scope="row"><span class="team-bar" style="background:${team(row.id).color}"></span>${esc(team(row.id).name)}</th>${row.ranks.map((rank, i) => cell(rank, races[i], row.id)).join('')}</tr>`).join('');
+    // phones: one row per race, one column per team, so nothing scrolls sideways
+    const places = Object.fromEntries((index.races[season] || []).map((r) => [r.round, r.locality]));
+    const tallHead = ordered.map((row) => `<th title="${esc(team(row.id).name)}"><span class="code">${esc(team(row.id).code)}</span><span class="code-bar" style="background:${team(row.id).color}"></span></th>`).join('');
+    const tallBody = races.map((r, i) => `<tr><th scope="row" class="${r.round === selected ? 'on' : ''}"><a href="#/pace/${season}/${r.round}"><b>${r.round}</b> ${esc(places[r.round] || r.name.replace(' Grand Prix', ''))}</a></th>${ordered.map((row) => cell(row.ranks[i], r, row.id)).join('')}</tr>`).join('');
+    return `<div class="table-wrap rank-wide"><table class="rank-grid"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
+      <div class="rank-tall"><table class="rank-tall-grid"><thead><tr><th></th>${tallHead}</tr></thead><tbody>${tallBody}</tbody></table></div>`;
   }
+
 
   async function renderPace(season, roundValue) {
     paceData = paceData || (await getJson('data/pace.json'));
@@ -502,7 +506,7 @@
         <h1>Fastest cars</h1>
         <div class="hero-meta"><span>Which team has the quickest car, race by race and over the season. Based on qualifying.</span></div></div></section>
       <div class="grid pace-grid${drivers.length ? '' : ' single'}">
-        ${races.length ? `<section class="card wide"><h2>Rank, race by race</h2><p class="sub">Where each car ranked in qualifying at every race. Green is quick, red is slow. Click a race number to open that race.</p>${rankTable(races, season, round)}</section>` : ''}
+        ${races.length ? `<section class="card wide"><h2>Rank, race by race</h2><p class="sub">Where each car ranked in qualifying at every race. Green is quick, red is slow. Click or tap a race to open it.</p>${rankTable(races, season, round)}</section>` : ''}
         <section class="card"><h2>${carHeading}</h2><p class="sub">${carSub}</p><div class="rows">${carRows}</div>
           ${raceDay ? '' : '<p class="note">These are estimates, off by a few tenths of a second. Hover a row to see the likely range.</p>'}</section>
         ${drivers.length ? `<section class="card"><h2>Drivers against their own car</h2><p class="sub">How many seconds quicker or slower than an average driver in the same car, over one lap, over the whole season.</p>

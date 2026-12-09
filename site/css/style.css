@@ -278,3 +278,21 @@ td.muted, span.muted { color: var(--muted); }
   .happened-inline .tag { font-size: 11px; padding: 2px 8px; white-space: normal; }
   .happened-inline .tyre { width: 18px; height: 18px; border-width: 2px; font-size: 9px; }
 }
+
+/* rank grid on phones: races down, teams across */
+.rank-tall { display: none; }
+table.rank-tall-grid { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
+table.rank-tall-grid thead th { font-size: 11px; font-weight: 600; color: var(--muted); text-align: center; vertical-align: bottom; padding: 0 0 2px; letter-spacing: 0.04em; }
+table.rank-tall-grid .code { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); line-height: 1; }
+table.rank-tall-grid thead th:first-child { width: 96px; }
+table.rank-tall-grid .code-bar { display: block; height: 3px; border-radius: 2px; margin: 5px 3px 2px; }
+table.rank-tall-grid th[scope="row"] { width: 92px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 500; padding-right: 4px; }
+table.rank-tall-grid th[scope="row"] a { color: var(--muted); text-decoration: none; }
+table.rank-tall-grid th[scope="row"] b { display: inline-block; width: 18px; color: var(--text); font-weight: 700; }
+table.rank-tall-grid th[scope="row"].on a { color: var(--text); }
+table.rank-tall-grid td { height: 24px; text-align: center; border-radius: 4px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+table.rank-tall-grid td.on { outline: 2px solid var(--accent); }
+@media (max-width: 800px) {
+  .rank-wide { display: none; }
+  .rank-tall { display: block; }
+}
