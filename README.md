@@ -70,6 +70,8 @@ The grid alone already says most of it. The model beats the grid slot rates on a
 
 ## Website
 
+**Live at https://qileon.github.io/f1-race-predictor/**
+
 The site in `site/` shows:
 
 - for every race since 2018, the forecast next to the result, with a short scorecard: winner, podium and top 10 hits, the biggest surprises, and from 2023 the safety cars, penalties and weather;
@@ -87,7 +89,7 @@ python -m f1predictor.update            # new results, practice and the next rac
 python -m f1predictor.update --skill    # also refit the car and driver pace model (slow)
 ```
 
-The workflow in `.github/workflows/update-data.yml` runs the same command every three hours from Friday to Monday and commits what changed in `site/data`. It can also be started by hand from the Actions tab. The next race appears once its qualifying is over, and a new season needs no code change. GitHub switches scheduled workflows off after 60 days without activity in a repository, so after a long winter break it may have to be switched on again in the Actions tab.
+The workflow in `.github/workflows/update-data.yml` runs the same command every three hours from Friday to Monday and commits what changed in `site/data`; `.github/workflows/pages.yml` then publishes the site. It can also be started by hand from the Actions tab. The next race appears once its qualifying is over, and a new season needs no code change. GitHub switches scheduled workflows off after 60 days without activity in a repository, so after a long winter break it may have to be switched on again in the Actions tab.
 
 ## Setup
 
