@@ -124,7 +124,8 @@
     });
     const step = Math.max(1, Math.ceil(n / 9));
     opts.labels.forEach((l, i) => {
-      if (i % step === 0 || i === n - 1) svg += `<text x="${x(i)}" y="${h - 8}" text-anchor="middle">${esc(l)}</text>`;
+      // the last label is always shown, so a regular one too close to it is skipped
+      if (i === n - 1 || (i % step === 0 && n - 1 - i >= step)) svg += `<text x="${x(i)}" y="${h - 8}" text-anchor="middle">${esc(l)}</text>`;
     });
     opts.series.forEach((s) => {
       let d = '';
