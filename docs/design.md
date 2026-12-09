@@ -13,7 +13,9 @@ A personal project to model Formula 1 race results more rigorously than a typica
 
 ## Out of scope
 
-Betting or profit claims, live in-race prediction, a web app, LLMs, pit-stop strategy.
+Betting or profit claims, live in-race prediction, LLMs, pit-stop strategy.
+
+A web app was out of scope at first too. A static site to show the forecasts was added at the end, once the models were done.
 
 ## Approach
 
