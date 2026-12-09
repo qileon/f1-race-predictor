@@ -307,3 +307,8 @@ table.rank-tall-grid td.on { outline: 2px solid var(--accent); }
   .rank-wide { display: none; }
   .rank-tall { display: block; }
 }
+
+/* ranked bar lists on phones: room for the bars */
+@media (max-width: 800px) {
+  .row.ranked { grid-template-columns: 18px 124px minmax(0, 1fr) 64px; gap: 8px; }
+}
