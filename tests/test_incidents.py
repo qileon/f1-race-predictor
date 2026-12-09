@@ -1,6 +1,6 @@
 import pytest
 
-from f1predictor.data.incidents import download_incidents, driver_incidents, race_events
+from f1predictor.data.incidents import download_incidents, driver_incidents, driver_tyres, race_events
 
 
 def message(text, category="Other", flag=None):
@@ -80,6 +80,36 @@ def test_a_retirement_records_the_laps_completed():
     assert driver_incidents([], results, ACRONYMS, CODES) == {"arvid_lindblad": {"out_lap": 0}}
 
 
+def stint(number, car, compound, start, end):
+    return {"stint_number": number, "driver_number": car, "compound": compound, "lap_start": start, "lap_end": end}
+
+
+def test_tyres_are_listed_per_driver_in_the_order_they_were_used():
+    stints = [
+        stint(2, 10, "HARD", 22, 58),
+        stint(1, 10, "MEDIUM", 1, 21),
+        stint(1, 41, "SOFT", 1, 1),
+        stint(1, 77, "SOFT", 1, 30),
+    ]
+
+    assert driver_tyres(stints, ACRONYMS, CODES) == {
+        "gasly": [{"c": "M", "from": 1, "to": 21}, {"c": "H", "from": 22, "to": 58}],
+        "arvid_lindblad": [{"c": "S", "from": 1, "to": 1}],
+    }
+
+
+def test_wet_weather_and_unknown_tyres_get_their_own_letters():
+    stints = [
+        stint(1, 10, "INTERMEDIATE", 1, 10),
+        stint(2, 10, "WET", 11, 20),
+        stint(3, 10, None, 21, None),
+    ]
+
+    letters = [s["c"] for s in driver_tyres(stints, ACRONYMS, CODES)["gasly"]]
+
+    assert letters == ["I", "W", "?"]
+
+
 class FakeOpenF1:
     def __init__(self):
         self.refreshed = []
@@ -95,7 +125,11 @@ class FakeOpenF1:
             self.refreshed.append((endpoint, session_key))
         if session_key == 200:
             return []
-        return {"race_control": [message("VSC DEPLOYED", "SafetyCar")], "weather": [{"rainfall": 0}]}[endpoint]
+        return {
+            "race_control": [message("VSC DEPLOYED", "SafetyCar")],
+            "weather": [{"rainfall": 0}],
+            "stints": [stint(1, 41, "SOFT", 1, 3)],
+        }[endpoint]
 
     def drivers(self, session_key):
         return [{"driver_number": 41, "name_acronym": "LIN"}]
@@ -117,7 +151,7 @@ def test_download_gives_the_events_of_each_race_openf1_has():
     assert result == {
         (2024, 1): {
             "events": {"safety_car": 0, "virtual_safety_car": 1, "red_flag": 0, "rain": False},
-            "drivers": {"arvid_lindblad": {"out_lap": 3}},
+            "drivers": {"arvid_lindblad": {"out_lap": 3, "tyres": [{"c": "S", "from": 1, "to": 3}]}},
         }
     }
 

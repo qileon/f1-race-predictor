@@ -1,6 +1,7 @@
 """What happened during a race, from OpenF1, to set a forecast next to the result.
 
-Safety cars, red flags, rain, penalties and retirements are facts about the race. They are
+Safety cars, red flags, rain, penalties, retirements and the tyres each driver used are
+facts about the race. They are
 shown on the website and are never used as model inputs: none of them is known before the
 start. They are also not a full explanation of a surprise (strategy and tyre wear, for
 example, are not in this list).
@@ -66,6 +67,21 @@ def driver_incidents(
     return drivers
 
 
+TYRE_LETTERS = {"SOFT": "S", "MEDIUM": "M", "HARD": "H", "INTERMEDIATE": "I", "WET": "W"}
+
+
+def driver_tyres(stints: list[dict], acronyms: dict[int, str], codes: dict[str, str]) -> dict[str, list[dict]]:
+    """Per driver id, the tyres of every stint in order: compound letter and first and last lap."""
+    tyres: dict[str, list[dict]] = {}
+    for row in sorted(stints, key=lambda r: (r["driver_number"], r["stint_number"])):
+        driver_id = codes.get(acronyms.get(row["driver_number"]))
+        if driver_id is not None:
+            tyres.setdefault(driver_id, []).append(
+                {"c": TYRE_LETTERS.get(row.get("compound"), "?"), "from": row.get("lap_start"), "to": row.get("lap_end")}
+            )
+    return tyres
+
+
 def download_incidents(
     openf1,
     races: list[dict],
@@ -73,7 +89,7 @@ def download_incidents(
     today: pd.Timestamp | None = None,
     refresh_days: int = 10,
 ) -> dict[tuple[int, int], dict]:
-    """Per (season, round) of 2023 onwards, the events of the race and its drivers.
+    """Per (season, round) of 2023 onwards, the events of the race and of its drivers, tyres included.
 
     `races` is the raw Jolpica list. A race OpenF1 has nothing about is left out. With
     `today`, the races of the last `refresh_days` days are downloaded again, since
@@ -96,8 +112,9 @@ def download_incidents(
                 continue
             acronyms = {d["driver_number"]: d["name_acronym"] for d in openf1.drivers(key)}
             finishers = openf1.session_result(key, refresh=again)
-            result[(year, round_)] = {
-                "events": race_events(control, weather),
-                "drivers": driver_incidents(control, finishers, acronyms, codes),
-            }
+            drivers = driver_incidents(control, finishers, acronyms, codes)
+            stints = openf1.get("stints", refresh=again, session_key=key)
+            for driver_id, used in driver_tyres(stints, acronyms, codes).items():
+                drivers.setdefault(driver_id, {})["tyres"] = used
+            result[(year, round_)] = {"events": race_events(control, weather), "drivers": drivers}
     return result
