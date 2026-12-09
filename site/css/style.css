@@ -233,8 +233,20 @@ table.rank-grid thead th:first-child { width: 128px; }
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .chips span { padding: 5px 14px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; }
 .chips .chips-label { border: 0; padding: 0 6px 0 0; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
-table.results td.happened { font-size: 14px; color: var(--text); min-width: 200px; }
-table.results th.story, table.results td.story { border-left: 1px solid var(--line); padding-left: 20px; }
+table.results td.happened { min-width: 220px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: 13px; line-height: 1.35; white-space: nowrap; }
+.tag b { font-weight: 600; }
+.tag span { font-weight: 400; opacity: 0.85; }
+.tag-out { background: rgba(255, 90, 84, 0.14); color: #ff8a85; }
+.tag-pen { background: rgba(255, 196, 0, 0.13); color: #ffd23f; }
+.tag-grid { background: rgba(102, 146, 255, 0.15); color: #9bb6ff; }
+.tag-none { border: 1px dashed var(--line); color: var(--muted); padding: 3px 10px; }
+.tag-none { font-weight: 400; }
+:root[data-theme="light"] .tag-out { color: #b3261e; }
+:root[data-theme="light"] .tag-pen { color: #7a5c00; background: rgba(255, 196, 0, 0.2); }
+:root[data-theme="light"] .tag-grid { color: #2a4fbf; }
+table.results th.story, table.results td.story { border-left: 1px solid var(--line); padding-left: 22px; }
 table.results td.change { font-weight: 600; }
 table.results th:nth-child(7), table.results td.win-col { width: 180px; }
 table.results td.rank { font-family: var(--display); }
@@ -256,6 +268,7 @@ td.muted, span.muted { color: var(--muted); }
   table.results .full-name { display: none; }
   table.results .short-name { display: inline; }
   .happened-inline { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--muted); }
-  .happened-inline .tyres { margin-bottom: 2px; }
+  .happened-inline .tyres { margin-bottom: 4px; }
+  .happened-inline .tag { font-size: 11px; padding: 2px 8px; white-space: normal; }
   .happened-inline .tyre { width: 18px; height: 18px; border-width: 2px; font-size: 9px; }
 }

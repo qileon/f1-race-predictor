@@ -149,22 +149,26 @@
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-  /* What is on record for one driver. These are facts about the race, not proven causes. */
+  /* What is on record for one driver, as tags. These are facts about the race, not proven causes. */
   function whatHappened(r) {
-    const facts = [];
+    const tags = [];
     if (r.out === 'Disqualified' || r.out === 'Did not start') {
-      facts.push(r.out);
+      tags.push({ kind: 'out', label: r.out });
     } else if (r.out) {
-      const when = r.out_lap === undefined ? 'Retired' : (r.out_lap === 0 ? 'Retired on the first lap' : `Retired after ${plural(r.out_lap, 'lap')}`);
-      facts.push(r.out === 'Retired' ? when : `${when}: ${r.out.toLowerCase()}`);
+      const when = r.out_lap === undefined ? '' : (r.out_lap === 0 ? 'lap 1' : `after ${plural(r.out_lap, 'lap')}`);
+      const why = r.out === 'Retired' ? '' : r.out.toLowerCase();
+      tags.push({ kind: 'out', label: 'Retired', detail: [when, why].filter(Boolean).join(', ') });
     }
-    (r.penalties || []).forEach((text) => facts.push(sentence(text)));
-    if (r.grid === 0) facts.push('Started from the pit lane');
-    else if (r.quali !== undefined && r.grid - r.quali >= 3) facts.push(`Started ${ordinal(r.grid)} after qualifying ${ordinal(r.quali)}`);
-    return facts;
+    (r.penalties || []).forEach((text) => {
+      const [what, why] = text.split(': ');
+      tags.push({ kind: 'pen', label: sentence(what), detail: why || '' });
+    });
+    if (r.grid === 0) tags.push({ kind: 'grid', label: 'Pit lane start' });
+    else if (r.quali !== undefined && r.grid - r.quali >= 3) tags.push({ kind: 'grid', label: 'Grid drop', detail: `qualified ${ordinal(r.quali)}, started ${ordinal(r.grid)}` });
+    return tags;
   }
+  const tagHtml = (t) => `<span class="tag tag-${t.kind}"><b>${esc(t.label)}</b>${t.detail ? `<span>${esc(t.detail)}</span>` : ''}</span>`;
 
-  /* Summary of a finished race: what the forecast got right, and what happened in the race. */
   function scoreSummary(race, ordered, season) {
     const surname = (id) => driver(id).short.replace(/^[A-Z]\.\s*/, '');
     const favourite = ordered.reduce((a, b) => (b.p_win > a.p_win ? b : a));
@@ -204,12 +208,13 @@
       const exp = expected.get(r.id);
       const change = exp - r.finish;
       const facts = whatHappened(r);
-      const note = facts.length ? facts.map(esc).join('<br>') : (Math.abs(change) >= 3 ? '<span class="muted">No incident on record</span>' : '');
+      const note = facts.length ? `<div class="tags">${facts.map(tagHtml).join('')}</div>`
+        : (Math.abs(change) >= 3 ? '<div class="tags"><span class="tag tag-none" title="Nothing about this driver is on record for this race">Nothing on record</span></div>' : '');
       const changeHtml = change === 0 ? '<span class="muted">=</span>' : `<span class="${change > 0 ? 'better' : 'worse'}">${change > 0 ? '▲' : '▼'} ${Math.abs(change)}</span>`;
       const bar = `<div class="winbar"><div class="winbar-track"><div class="winbar-fill" style="width:${maxWin ? (r.p_win / maxWin) * 100 : 0}%;background:${team(r.team).color}"></div></div><span>${pct(r.p_win)}</span></div>`;
       return `<tr class="${i >= 10 ? 'extra' : ''}"${i >= 10 ? ' hidden' : ''}>
         <td class="rank">${r.finish}</td>
-        <td class="driver"><div class="driver-cell"><span class="team-bar" style="background:${team(r.team).color}"></span><div><span class="driver-name full-name">${esc(driver(r.id).name)}</span><span class="driver-name short-name">${esc(driver(r.id).short)}</span>${note || (hasTyres && r.tyres) ? `<div class="happened-inline">${hasTyres && r.tyres ? tyreList(r.tyres) : ''}${note ? `<div>${note}</div>` : ''}</div>` : ''}</div></div></td>
+        <td class="driver"><div class="driver-cell"><span class="team-bar" style="background:${team(r.team).color}"></span><div><span class="driver-name full-name">${esc(driver(r.id).name)}</span><span class="driver-name short-name">${esc(driver(r.id).short)}</span>${note || (hasTyres && r.tyres) ? `<div class="happened-inline">${hasTyres && r.tyres ? tyreList(r.tyres) : ''}${note}</div>` : ''}</div></div></td>
         <td class="team-col">${esc(team(r.team).name)}</td>
         <td class="num hide-mobile muted">${r.grid ? 'P' + r.grid : 'Pit lane'}</td>
         <td class="num">${ordinal(exp)}</td>
@@ -219,7 +224,7 @@
         <td class="happened hide-mobile${hasTyres ? '' : ' story'}">${note}</td></tr>`;
     }).join('');
     const caveat = race.events
-      ? 'What happened lists what is on record. It does not prove why a forecast missed: strategy and tyre wear are not in the data.'
+      ? 'What happened lists what is on record: retirements, penalties and grid drops. It does not prove why a forecast missed; strategy and tyre wear are not in the data.'
       : `Safety cars, penalties and weather are on record from 2023 on, so only retirements and grid drops are shown for ${season}.`;
     return `<section class="block">
       <h2>Result next to the forecast</h2>
