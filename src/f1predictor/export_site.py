@@ -31,7 +31,7 @@ from f1predictor.features import feature_columns
 from f1predictor.live import driver_codes, fetch_entrants, fetch_next_race, fetch_upcoming
 from f1predictor.models.probability import FULL_COLUMNS, PlackettLucePredictor
 from f1predictor.models.ranker import RankerPredictor
-from f1predictor.models.skill import car_pace, driver_advantage, fit, prepare
+from f1predictor.models.skill import LINEAGE, car_pace, driver_advantage, fit, prepare
 
 DEFAULT_SITE = Path(__file__).resolve().parents[2] / "site"
 FIRST_SITE_SEASON = 2018
@@ -313,6 +313,21 @@ def skill_payload(table: pd.DataFrame, samples: int = 500, chains: int = 4) -> d
     }
 
 
+def rename_lineages(payload: dict, table: pd.DataFrame) -> None:
+    """Show each car lineage of the skill model under the name the team raced with that season.
+
+    The model keeps renamed teams as one car (Sauber, Alfa Romeo and Audi are one lineage).
+    On the site a season should still read Audi in 2026 and Alfa Romeo in 2019. Changes
+    `payload` in place; running it again changes nothing.
+    """
+    names: dict[tuple[int, str], str] = {}
+    for (season, constructor), _ in table.groupby(["season", "constructor_id"]).size().sort_values().items():
+        names[(int(season), LINEAGE.get(str(constructor), str(constructor)))] = str(constructor)
+    for season, cars in payload["car"].items():
+        for car in cars:
+            car["team"] = names.get((int(season), car["team"]), car["team"])
+
+
 def _write(path: Path, payload) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
@@ -384,8 +399,16 @@ def main(argv: list[str] | None = None) -> None:
         _write(out / "races" / f"{season}.json", {"season": season, "races": races})
         print(f"season {season}: {len(races)} races", flush=True)
     _write(out / "pace-by-race.json", pace_by_race(pace_rows))
-    if not args.skip_skill:
-        _write(out / "pace.json", skill_payload(table, args.samples, args.chains))
+    if args.skip_skill:
+        pace_path = out / "pace.json"
+        if pace_path.exists():
+            pace = json.loads(pace_path.read_text(encoding="utf-8"))
+            rename_lineages(pace, table)
+            _write(pace_path, pace)
+    else:
+        pace = skill_payload(table, args.samples, args.chains)
+        rename_lineages(pace, table)
+        _write(out / "pace.json", pace)
     print(f"written to {out}")
 
 

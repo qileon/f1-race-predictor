@@ -10,6 +10,7 @@ from f1predictor.export_site import (
     pace_by_race,
     qualifying_payloads,
     race_payloads,
+    rename_lineages,
     seasons_from,
 )
 
@@ -289,3 +290,35 @@ def test_the_site_seasons_follow_the_data_into_new_years():
 
     assert seasons_from(table, 2018) == list(range(2018, 2029))
     assert seasons_from(table, 2023) == [2023, 2024, 2025, 2026, 2027, 2028]
+
+
+def test_a_car_lineage_is_shown_under_the_name_the_team_raced_with_that_season():
+    table = pd.DataFrame(
+        {
+            "season": [2019, 2019, 2024, 2026, 2026],
+            "constructor_id": ["alfa", "alfa", "sauber", "audi", "ferrari"],
+        }
+    )
+    payload = {
+        "car": {
+            "2019": [{"team": "sauber", "gap": 1.8}],
+            "2024": [{"team": "sauber", "gap": 1.4}],
+            "2026": [{"team": "sauber", "gap": 1.6}, {"team": "ferrari", "gap": 0.4}],
+        }
+    }
+
+    rename_lineages(payload, table)
+
+    assert [c["team"] for c in payload["car"]["2019"]] == ["alfa"]
+    assert [c["team"] for c in payload["car"]["2024"]] == ["sauber"]
+    assert [c["team"] for c in payload["car"]["2026"]] == ["audi", "ferrari"]
+
+
+def test_renaming_twice_changes_nothing_more():
+    table = pd.DataFrame({"season": [2026], "constructor_id": ["audi"]})
+    payload = {"car": {"2026": [{"team": "sauber", "gap": 1.6}]}}
+
+    rename_lineages(payload, table)
+    rename_lineages(payload, table)
+
+    assert payload["car"]["2026"][0]["team"] == "audi"
