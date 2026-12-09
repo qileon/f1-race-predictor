@@ -153,7 +153,8 @@ svg.chart .grid-line { stroke: var(--grid-line); stroke-width: 1; }
   table.predictions th.num, table.predictions td.num { width: 56px; }
   .win-col { min-width: 90px; }
   .winbar-track { display: none; }
-  .row { grid-template-columns: 90px minmax(0, 1fr) 48px; }
+  .row { grid-template-columns: 136px minmax(0, 1fr) 48px; }
+  .row .car { width: 36px; }
 }
 
 
