@@ -216,9 +216,9 @@
         <td class="rank">${r.finish}</td>
         <td class="driver"><div class="driver-cell"><span class="team-bar" style="background:${team(r.team).color}"></span><div><span class="driver-name full-name">${esc(driver(r.id).name)}</span><span class="driver-name short-name">${esc(driver(r.id).short)}</span>${note || (hasTyres && r.tyres) ? `<div class="happened-inline">${hasTyres && r.tyres ? tyreList(r.tyres) : ''}${note}</div>` : ''}</div></div></td>
         <td class="team-col">${esc(team(r.team).name)}</td>
-        <td class="num hide-mobile muted">${r.grid ? 'P' + r.grid : 'Pit lane'}</td>
-        <td class="num">${ordinal(exp)}</td>
-        <td class="num change">${changeHtml}</td>
+        <td class="num mid hide-mobile muted">${r.grid ? 'P' + r.grid : 'Pit lane'}</td>
+        <td class="num mid">${ordinal(exp)}</td>
+        <td class="num mid change">${changeHtml}</td>
         <td class="win-col hide-mobile">${bar}</td>
         ${hasTyres ? `<td class="story hide-mobile">${r.tyres ? tyreList(r.tyres) : ''}</td>` : ''}
         <td class="happened hide-mobile${hasTyres ? '' : ' story'}">${note}</td></tr>`;
@@ -229,7 +229,7 @@
     return `<section class="block">
       <h2>Result next to the forecast</h2>
       <p class="sub">The real finishing order. Expected is where the forecast placed each driver before the race; the arrow shows how many places they gained or lost against it.</p>
-      <div class="table-wrap"><table class="predictions results"><thead><tr><th>Pos</th><th>Driver</th><th class="team-col">Team</th><th class="num hide-mobile">Started</th><th class="num">Expected</th><th class="num">Change</th><th class="hide-mobile">Win<small>chance given</small></th>${hasTyres ? '<th class="story hide-mobile">Tyres<small>in order used</small></th>' : ''}<th class="hide-mobile${hasTyres ? '' : ' story'}">What happened</th></tr></thead>
+      <div class="table-wrap"><table class="predictions results"><thead><tr><th>Pos</th><th>Driver</th><th class="team-col">Team</th><th class="num mid hide-mobile">Started</th><th class="num mid">Expected</th><th class="num mid">Change</th><th class="hide-mobile">Win chance</th>${hasTyres ? '<th class="story hide-mobile">Tyres<small>in order used</small></th>' : ''}<th class="hide-mobile${hasTyres ? '' : ' story'}">What happened</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
       ${race.drivers.length > 10 ? `<button class="show-all" id="showAll" type="button">Show all ${race.drivers.length} drivers</button>` : ''}
       ${hasTyres ? '<p class="note tyre-key"><span class="tyre t-S">S</span> soft <span class="tyre t-M">M</span> medium <span class="tyre t-H">H</span> hard <span class="tyre t-I">I</span> intermediate <span class="tyre t-W">W</span> wet. Point at a tyre to see its laps.</p>' : ''}
