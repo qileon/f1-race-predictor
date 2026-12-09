@@ -161,11 +161,13 @@ svg.chart .grid-line { stroke: var(--grid-line); stroke-width: 1; }
 .win-col { width: 26%; min-width: 130px; }
 .winbar span { width: 42px; }
 @media (max-width: 800px) {
-  table.predictions th, table.predictions td { padding-left: 4px; padding-right: 4px; }
+  table.predictions th, table.predictions td { padding-left: 3px; padding-right: 3px; }
   .driver-name { font-size: 14px; white-space: normal; }
   .team-bar { height: 18px; }
   td.rank { width: 24px; font-size: 18px; }
-  .win-col { width: 60px; min-width: 60px; }
+  .win-col { width: 50px; min-width: 50px; }
+  table.predictions th:first-child, table.predictions td.rank { width: 24px; }
+  table.predictions th small { font-size: 11px; }
   .winbar span { width: auto; font-size: 18px; }
   table.predictions th.num, table.predictions td.num { width: 50px; }
 }
@@ -271,8 +273,8 @@ td.muted, span.muted { color: var(--muted); }
 .short-name, .happened-inline { display: none; }
 @media (max-width: 800px) {
   .scores, .below-grid { grid-template-columns: 1fr; }
-  table.results .full-name { display: none; }
-  table.results .short-name { display: inline; }
+  table.predictions .full-name { display: none; }
+  table.predictions .short-name { display: inline; white-space: nowrap; }
   .happened-inline { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--muted); }
   .happened-inline .tyres { margin-bottom: 4px; }
   .happened-inline .tag { font-size: 11px; padding: 2px 8px; white-space: normal; }

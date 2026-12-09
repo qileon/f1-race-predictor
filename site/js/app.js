@@ -271,13 +271,13 @@
       const gap = r.practice_gap === null ? '–' : (r.practice_gap === 0 ? 'Fastest' : `+${r.practice_gap.toFixed(2)}%`);
       return `<tr class="${i >= 10 ? 'extra' : ''}"${i >= 10 ? ' hidden' : ''}>
         <td class="rank">${i + 1}</td>
-        <td class="driver"><div class="driver-cell"><span class="team-bar" style="background:${team(r.team).color}"></span><span class="driver-name">${esc(driver(r.id).name)}</span></div></td>
+        <td class="driver"><div class="driver-cell"><span class="team-bar" style="background:${team(r.team).color}"></span><span class="driver-name full-name">${esc(driver(r.id).name)}</span><span class="driver-name short-name">${esc(driver(r.id).short)}</span></div></td>
         <td class="team-col">${esc(team(r.team).name)}</td>
         <td class="num muted">${gap}</td>
         <td class="win-col">${bar}</td>
-        <td class="num">${pct(r.p_podium)}</td>
-        <td class="num">${pct(r.p_top10)}</td>
-        ${decided ? `<td class="num hide-mobile result-col">${r.actual === null ? '–' : 'P' + r.actual}</td>` : ''}</tr>`;
+        <td class="num hide-mobile">${pct(r.p_podium)}</td>
+        <td class="num hide-mobile">${pct(r.p_top10)}</td>
+        ${decided ? `<td class="num result-col">${r.actual === null ? '–' : 'P' + r.actual}</td>` : ''}</tr>`;
     };
     const raceOptions = calendar.map((r) => ({ value: r.round, label: `R${r.round} ${r.name.replace(' Grand Prix', '')}` }));
     view.innerHTML = `
@@ -295,7 +295,7 @@
       <section class="block">
         <h2>Predicted qualifying</h2>
         <p class="sub">Where each driver is expected to qualify. The three percentages are the chance of pole, of a place in the front three and of a place in the top 10.</p>
-        <div class="table-wrap"><table class="predictions"><thead><tr><th>Pos</th><th>Driver</th><th class="team-col">Team</th><th class="num">Practice<small>gap to best</small></th><th>Pole<small>chance</small></th><th class="num">Front 3<small>chance</small></th><th class="num">Top 10<small>chance</small></th>${decided ? '<th class="num hide-mobile">Qualified<small>actual</small></th>' : ''}</tr></thead>
+        <div class="table-wrap"><table class="predictions"><thead><tr><th>Pos</th><th>Driver</th><th class="team-col">Team</th><th class="num">Practice<small>gap to best</small></th><th>Pole<small>chance</small></th><th class="num hide-mobile">Front 3<small>chance</small></th><th class="num hide-mobile">Top 10<small>chance</small></th>${decided ? '<th class="num"><span class="full-name">Qualified</span><span class="short-name">Actual</span><small class="full-name">actual</small></th>' : ''}</tr></thead>
         <tbody>${drivers.map(rowHtml).join('')}</tbody></table></div>
         ${drivers.length > 10 ? `<button class="show-all" id="showAll" type="button">Show all ${drivers.length} drivers</button>` : ''}
         <p class="note">Practice gap is each driver's best practice lap compared with the quickest lap of the same session. It is one of the inputs, next to the results of earlier races.</p>
@@ -336,7 +336,7 @@
       const winBar = `<div class="winbar"><div class="winbar-track"><div class="winbar-fill" style="width:${maxWin ? (r.p_win / maxWin) * 100 : 0}%;background:${team(r.team).color}"></div></div><span>${pct(r.p_win)}</span></div>`;
       return `<tr class="${i >= 10 ? 'extra' : ''}"${i >= 10 ? ' hidden' : ''}>
         <td class="rank">${i + 1}</td>
-        <td class="driver"><div class="driver-cell"><span class="team-bar" style="background:${team(r.team).color}"></span><span class="driver-name">${esc(d.name)}</span></div></td>
+        <td class="driver"><div class="driver-cell"><span class="team-bar" style="background:${team(r.team).color}"></span><span class="driver-name full-name">${esc(driver(r.id).name)}</span><span class="driver-name short-name">${esc(driver(r.id).short)}</span></div></td>
         <td class="team-col">${esc(team(r.team).name)}</td>
         <td class="num">P${r.grid}</td>
         <td class="win-col">${winBar}</td>
