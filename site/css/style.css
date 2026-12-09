@@ -59,10 +59,10 @@ select option { color: #15151e; background: #fff; }
 .race-head h1, .hero h1, .page h1 { font-size: 68px; margin: 8px 0 12px; font-weight: 700; }
 .status-line { margin: 0; color: var(--muted); }
 .lead { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: center; padding: 24px 28px; background: var(--panel); border-radius: 12px; border-left: 6px solid var(--accent); margin-bottom: 28px; }
-.lead p { margin: 0; font-family: var(--display); font-weight: 700; font-size: 34px; line-height: 1.1; text-transform: uppercase; max-width: 20em; }
+.lead p { margin: 0; font-family: var(--display); font-weight: 700; font-size: 34px; line-height: 1.25; text-transform: uppercase; max-width: 20em; }
 .lead small { display: block; margin-top: 20px; font-family: var(--font); font-weight: 500; font-size: 14px; color: var(--muted); text-transform: none; }
 .lead-car { width: 250px; height: auto; display: block; }
-mark.team { background: none; color: inherit; border-bottom: 4px solid var(--team); }
+mark.team { background: none; color: inherit; text-decoration: underline; text-decoration-color: var(--team); text-decoration-thickness: 4px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
 
 /* Layout of the race page: wide table, narrow column */
 .side { display: flex; flex-direction: column; gap: 24px; }
