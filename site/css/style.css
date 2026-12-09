@@ -246,7 +246,12 @@ table.results td.happened { min-width: 220px; }
 :root[data-theme="light"] .tag-out { color: #b3261e; }
 :root[data-theme="light"] .tag-pen { color: #7a5c00; background: rgba(255, 196, 0, 0.2); }
 :root[data-theme="light"] .tag-grid { color: #2a4fbf; }
-table.results th.story, table.results td.story { border-left: 1px solid var(--line); padding-left: 22px; }
+table.results td.win-col { padding-right: 24px; }
+table.results th.story, table.results td.story, table.results td.story ~ td, table.results th.story ~ th { background: rgba(255, 255, 255, 0.03); padding-left: 20px; }
+table.results th.story { border-top-left-radius: 10px; }
+table.results th:last-child { border-top-right-radius: 10px; }
+table.results th.story, table.results th.story ~ th { padding-top: 12px; }
+:root[data-theme="light"] table.results th.story, :root[data-theme="light"] table.results td.story, :root[data-theme="light"] table.results td.story ~ td, :root[data-theme="light"] table.results th.story ~ th { background: rgba(21, 21, 30, 0.03); }
 table.results td.change { font-weight: 600; }
 table.results th:nth-child(7), table.results td.win-col { width: 180px; }
 table.results td.rank { font-family: var(--display); }
