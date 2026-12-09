@@ -82,7 +82,7 @@ python -m f1predictor.update            # new results, practice and the next rac
 python -m f1predictor.update --skill    # also refit the car and driver pace model (slow)
 ```
 
-The workflow in `.github/workflows/update-data.yml` runs the same command every three hours from Friday to Monday and commits what changed in `site/data`; `.github/workflows/pages.yml` then publishes the site. Both can also be started by hand from the Actions tab. A new season needs no code change. GitHub switches scheduled workflows off after 60 days without activity in a repository, so after a long winter break the update may have to be switched on again in the Actions tab.
+The workflow in `.github/workflows/update-data.yml` runs the same command every three hours from Friday to Monday and commits what changed in `site/data`; `.github/workflows/pages.yml` then publishes the site. Both can also be started by hand from the Actions tab. A new season needs no code change. GitHub switches scheduled workflows off after 60 days without activity in a repository; `.github/workflows/keep-alive.yml` switches them on again every week so the update survives the winter break.
 
 ## Run it yourself
 
