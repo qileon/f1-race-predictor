@@ -188,9 +188,16 @@
       <div class="chips"><span class="chips-label">In the race</span>${chips.map((c) => `<span>${c}</span>`).join('')}</div></section>`;
   }
 
+  const TYRES = { S: 'Soft', M: 'Medium', H: 'Hard', I: 'Intermediate', W: 'Wet', '?': 'Unknown' };
+  const tyreList = (stints) => `<span class="tyres">${stints.map((t) => {
+    const laps = t.from && t.to ? (t.from === t.to ? `lap ${t.from}` : `laps ${t.from} to ${t.to}`) : '';
+    return `<span class="tyre t-${t.c === '?' ? 'U' : t.c}" title="${TYRES[t.c] || 'Unknown'}${laps ? ', ' + laps : ''}">${esc(t.c)}</span>`;
+  }).join('')}</span>`;
+
   /* The real result, with where the forecast put each driver and what is on record. */
   function resultTable(race, ordered, season) {
     const expected = new Map(ordered.map((r, i) => [r.id, i + 1]));
+    const hasTyres = race.drivers.some((r) => r.tyres && r.tyres.length);
     const byFinish = [...race.drivers].sort((a, b) => a.finish - b.finish);
     const maxWin = Math.max(...race.drivers.map((r) => r.p_win));
     const rows = byFinish.map((r, i) => {
@@ -202,13 +209,14 @@
       const bar = `<div class="winbar"><div class="winbar-track"><div class="winbar-fill" style="width:${maxWin ? (r.p_win / maxWin) * 100 : 0}%;background:${team(r.team).color}"></div></div><span>${pct(r.p_win)}</span></div>`;
       return `<tr class="${i >= 10 ? 'extra' : ''}"${i >= 10 ? ' hidden' : ''}>
         <td class="rank">${r.finish}</td>
-        <td class="driver"><div class="driver-cell"><span class="team-bar" style="background:${team(r.team).color}"></span><div><span class="driver-name full-name">${esc(driver(r.id).name)}</span><span class="driver-name short-name">${esc(driver(r.id).short)}</span>${note ? `<div class="happened-inline">${note}</div>` : ''}</div></div></td>
+        <td class="driver"><div class="driver-cell"><span class="team-bar" style="background:${team(r.team).color}"></span><div><span class="driver-name full-name">${esc(driver(r.id).name)}</span><span class="driver-name short-name">${esc(driver(r.id).short)}</span>${note || (hasTyres && r.tyres) ? `<div class="happened-inline">${hasTyres && r.tyres ? tyreList(r.tyres) : ''}${note ? `<div>${note}</div>` : ''}</div>` : ''}</div></div></td>
         <td class="team-col">${esc(team(r.team).name)}</td>
         <td class="num hide-mobile muted">${r.grid ? 'P' + r.grid : 'Pit lane'}</td>
         <td class="num">${ordinal(exp)}</td>
         <td class="num change">${changeHtml}</td>
         <td class="win-col hide-mobile">${bar}</td>
-        <td class="happened hide-mobile">${note}</td></tr>`;
+        ${hasTyres ? `<td class="story hide-mobile">${r.tyres ? tyreList(r.tyres) : ''}</td>` : ''}
+        <td class="happened hide-mobile${hasTyres ? '' : ' story'}">${note}</td></tr>`;
     }).join('');
     const caveat = race.events
       ? 'What happened lists what is on record. It does not prove why a forecast missed: strategy and tyre wear are not in the data.'
@@ -216,9 +224,10 @@
     return `<section class="block">
       <h2>Result next to the forecast</h2>
       <p class="sub">The real finishing order. Expected is where the forecast placed each driver before the race; the arrow shows how many places they gained or lost against it.</p>
-      <div class="table-wrap"><table class="predictions results"><thead><tr><th>Pos</th><th>Driver</th><th class="team-col">Team</th><th class="num hide-mobile">Started</th><th class="num">Expected</th><th class="num">Change</th><th class="hide-mobile">Win<small>chance given</small></th><th class="hide-mobile">What happened</th></tr></thead>
+      <div class="table-wrap"><table class="predictions results"><thead><tr><th>Pos</th><th>Driver</th><th class="team-col">Team</th><th class="num hide-mobile">Started</th><th class="num">Expected</th><th class="num">Change</th><th class="hide-mobile">Win<small>chance given</small></th>${hasTyres ? '<th class="story hide-mobile">Tyres<small>in order used</small></th>' : ''}<th class="hide-mobile${hasTyres ? '' : ' story'}">What happened</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
       ${race.drivers.length > 10 ? `<button class="show-all" id="showAll" type="button">Show all ${race.drivers.length} drivers</button>` : ''}
+      ${hasTyres ? '<p class="note tyre-key"><span class="tyre t-S">S</span> soft <span class="tyre t-M">M</span> medium <span class="tyre t-H">H</span> hard <span class="tyre t-I">I</span> intermediate <span class="tyre t-W">W</span> wet. Point at a tyre to see its laps.</p>' : ''}
       <p class="note">${caveat}</p>
     </section>`;
   }

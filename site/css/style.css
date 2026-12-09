@@ -233,7 +233,8 @@ table.rank-grid thead th:first-child { width: 128px; }
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .chips span { padding: 5px 14px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; }
 .chips .chips-label { border: 0; padding: 0 6px 0 0; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
-table.results td.happened { font-size: 14px; color: var(--text); min-width: 220px; }
+table.results td.happened { font-size: 14px; color: var(--text); min-width: 200px; }
+table.results th.story, table.results td.story { border-left: 1px solid var(--line); padding-left: 20px; }
 table.results td.change { font-weight: 600; }
 table.results th:nth-child(7), table.results td.win-col { width: 180px; }
 table.results td.rank { font-family: var(--display); }
@@ -242,10 +243,19 @@ table.results td.rank { font-family: var(--display); }
 td.muted, span.muted { color: var(--muted); }
 .below-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 24px; align-items: start; }
 @media (max-width: 1100px) { .below-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tyres { display: inline-flex; gap: 4px; vertical-align: middle; }
+.tyre { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--muted); font-size: 10px; font-weight: 700; line-height: 1; color: var(--text); cursor: default; }
+.t-S { border-color: #e8002d; } .t-M { border-color: #ffd12e; } .t-H { border-color: #f0f0ec; } .t-I { border-color: #43b02a; } .t-W { border-color: #2f8fe0; }
+:root[data-theme="light"] .t-H { border-color: #b9b9c2; }
+.tyre-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.tyre-key .tyre { margin-left: 6px; }
+.tyre-key .tyre:first-child { margin-left: 0; }
 .short-name, .happened-inline { display: none; }
 @media (max-width: 800px) {
   .scores, .below-grid { grid-template-columns: 1fr; }
   table.results .full-name { display: none; }
   table.results .short-name { display: inline; }
-  .happened-inline { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .happened-inline { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .happened-inline .tyres { margin-bottom: 2px; }
+  .happened-inline .tyre { width: 18px; height: 18px; border-width: 2px; font-size: 9px; }
 }
