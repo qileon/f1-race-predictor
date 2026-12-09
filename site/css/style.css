@@ -272,12 +272,20 @@ td.muted, span.muted { color: var(--muted); }
 .tyre-key .tyre:first-child { margin-left: 0; }
 .short-name, .happened-inline { display: none; }
 @media (max-width: 800px) {
-  .scores, .below-grid { grid-template-columns: 1fr; }
+  .below-grid { grid-template-columns: 1fr; }
+  .scores { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .score:first-child { grid-column: 1 / -1; }
+  .score { padding: 14px 16px; }
+  .score strong { font-size: 26px; }
+  .chips .chips-label { flex-basis: 100%; padding: 0 0 2px; }
   table.predictions .full-name { display: none; }
   table.predictions .short-name { display: inline; white-space: nowrap; }
   .happened-inline { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--muted); }
   .happened-inline .tyres { margin-bottom: 4px; }
-  .happened-inline .tag { font-size: 11px; padding: 2px 8px; white-space: normal; }
+  .happened-inline .tags { gap: 4px; }
+  .happened-inline .tag { display: inline-block; font-size: 11px; line-height: 1.4; padding: 2px 8px; border-radius: 8px; white-space: normal; }
+  .happened-inline .tag span { margin-left: 4px; }
+  .happened-inline .tag-none { white-space: nowrap; border-radius: 999px; }
   .happened-inline .tyre { width: 18px; height: 18px; border-width: 2px; font-size: 9px; }
 }
 
