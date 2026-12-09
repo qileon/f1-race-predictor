@@ -1,0 +1,26 @@
+name: Keep the schedule on
+
+# GitHub switches scheduled workflows off after 60 days without activity in a public
+# repository, which would stop the data update over the winter break. Switching the
+# workflows on again through the API every week keeps them running, without making
+# empty commits.
+on:
+  schedule:
+    - cron: "30 6 * * 3"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Switch the scheduled workflows on again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for workflow in update-data.yml keep-alive.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$workflow/enable"
+            echo "$workflow is on"
+          done
