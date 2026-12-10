@@ -1,4 +1,3 @@
-import pandas as pd
 import pytest
 
 from f1predictor.eval.baselines import championship_order, grid_order, previous_race_order
