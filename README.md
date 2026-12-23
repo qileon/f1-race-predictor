@@ -40,6 +40,8 @@ The site updates itself over race weekends: the next race appears once its quali
 
 ### Picking names (2018-2026, 195 races)
 
+Spearman measures how closely the predicted order matches the finishing order (1 is a perfect match). Mean position error is the average number of places a prediction misses by, so lower is better. Winner hit is the percentage of races where the predicted winner won. Podium overlap counts correct top-three picks in any order. For example, grid order scored 2.05 because an average of 2.05 of the first three starters finished on the podium.
+
 | Predictor | Spearman | Mean position error | Winner hit | Podium overlap (of 3) |
 |---|---|---|---|---|
 | Grid order | 0.623 | 3.52 | 54% | 2.05 |
